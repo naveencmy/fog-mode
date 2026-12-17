@@ -1,0 +1,56 @@
+:root,
+.dark {
+  color-scheme: dark;
+
+  /* Station Departure Board & Signal Palette */
+  --background: #16120b;
+  --foreground: #f3ead3;
+  --card: #1e1810;
+  --card-foreground: #f3ead3;
+  --popover: #241e13;
+  --popover-foreground: #f3ead3;
+  --primary: #f3ead3;
+  --primary-foreground: #16120b;
+  --secondary: #241e13;
+  --secondary-foreground: #f3ead3;
+  --muted: #241e13;
+  --muted-foreground: #b0a284;
+  --accent: #c34a31;
+  --accent-foreground: #fff6e6;
+  --destructive: #ff6369;
+  --destructive-foreground: #16120b;
+  --border: #3a3122;
+  --input: #4a3f2c;
+  --ring: #e0573d;
+
+  /* Kernelraise Aliases mapped to Station Board Theme */
+  --kr-bg: var(--background);
+  --kr-bg-secondary: var(--secondary);
+  --kr-surface: var(--card);
+  --kr-surface-elevated: #2a2317;
+
+  --kr-text-primary: var(--foreground);
+  --kr-text-secondary: var(--muted-foreground);
+  --kr-text-muted: #8a7c62;
+
+  --kr-accent: var(--accent);
+  --kr-accent-bright: var(--ring);
+  --kr-accent-foreground: var(--accent-foreground);
+  --kr-signal-amber: #d97706;
+  --kr-rail-steel: #4a3f2c;
+
+  /* Semantic Risk Tokens */
+  --kr-safe: #16a34a;
+  --kr-at-risk: #d97706;
+  --kr-critical: #ff6369;
+
+  --kr-shadow-card: 0 10px 28px -10px rgba(0, 0, 0, 0.72), 0 1px 0 0 rgba(243, 234, 211, 0.05) inset;
+  --kr-shadow-elevated: 0 18px 44px -12px rgba(0, 0, 0, 0.85), 0 1px 0 0 rgba(243, 234, 211, 0.07) inset;
+
+  /* Radii & Typography */
+  --kr-radius-card: 12px;
+  --kr-radius-button: 8px;
+  --kr-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --kr-font-display: "Manrope", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --kr-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

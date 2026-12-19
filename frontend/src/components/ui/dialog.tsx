@@ -15,7 +15,7 @@ export const DialogOverlay = forwardRef<
   return (
     <DialogPrimitive.Overlay
       ref={ref}
-      className={cn("fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px]", className)}
+      className={cn("fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-[2px]", className)}
       {...props}
     />
   );
@@ -32,8 +32,8 @@ export const DialogContent = forwardRef<
         ref={ref}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
-          "rounded-[12px] border-2 border-foreground/65 bg-card p-6 text-foreground",
-          "shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] focus:outline-none",
+          "rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)]",
+          "shadow-[var(--kr-shadow-elevated)] focus:outline-none",
           className,
         )}
         {...props}
@@ -41,7 +41,7 @@ export const DialogContent = forwardRef<
         {children}
         <DialogPrimitive.Close
           aria-label="Close dialog"
-          className="absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute top-4 right-4 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-mist)] hover:text-[var(--text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
         >
           <X className="h-4 w-4" />
         </DialogPrimitive.Close>
@@ -61,7 +61,7 @@ export const DialogTitle = forwardRef<
   return (
     <DialogPrimitive.Title
       ref={ref}
-      className={cn("font-[family-name:var(--kr-font-display)] text-lg font-semibold text-foreground", className)}
+      className={cn("font-[family-name:var(--kr-font-display)] text-lg font-semibold text-[var(--text)]", className)}
       {...props}
     />
   );
@@ -74,7 +74,7 @@ export const DialogDescription = forwardRef<
   return (
     <DialogPrimitive.Description
       ref={ref}
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-sm text-[var(--text-muted)]", className)}
       {...props}
     />
   );

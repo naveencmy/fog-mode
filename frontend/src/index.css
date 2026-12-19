@@ -2,25 +2,37 @@
 @import "./styles/tokens.css";
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
+  --color-background: var(--page);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--action);
+  --color-primary-foreground: var(--action-text);
+  --color-secondary: var(--surface-mist);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-mist);
+  --color-muted-foreground: var(--text-muted);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--kr-critical);
+  --color-destructive-foreground: var(--kr-critical-text);
   --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
+  --color-input: var(--border);
+  --color-ring: var(--accent);
+
+  --color-aqua-tint-100: var(--aqua-tint-100);
+  --color-aqua-tint-200: var(--aqua-tint-200);
+  --color-aqua-tint-300: var(--aqua-tint-300);
+  --color-aqua-base: var(--aqua-base);
+  --color-aqua-tone-400: var(--aqua-tone-400);
+  --color-aqua-tone-500: var(--aqua-tone-500);
+  --color-aqua-tone-600: var(--aqua-tone-600);
+  --color-aqua-shade-700: var(--aqua-shade-700);
+  --color-aqua-shade-800: var(--aqua-shade-800);
+  --color-aqua-shade-900: var(--aqua-shade-900);
+  --color-aqua-shade-950: var(--aqua-shade-950);
 
   --color-safe: var(--kr-safe);
   --color-at-risk: var(--kr-at-risk);
@@ -40,10 +52,12 @@
 
   html,
   body {
-    background-color: var(--background);
-    color: var(--foreground);
+    background-color: var(--page);
+    color: var(--text);
     font-family: var(--kr-font-sans);
-    overflow-x: hidden;
+    font-size: 15px;
+    line-height: 1.55;
+    overflow-x: clip;
   }
 
   :focus-visible {
@@ -53,6 +67,7 @@
 }
 
 .tabular-telemetry {
+  font-family: var(--kr-font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "cv05" 1;
 }
@@ -75,12 +90,22 @@
   }
 }
 
+@keyframes kr-mist-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(14px, 0, 0);
+  }
+}
+
 .kr-skeleton {
   background: linear-gradient(
     90deg,
-    rgba(36, 30, 19, 0.75) 25%,
-    rgba(195, 74, 49, 0.16) 50%,
-    rgba(36, 30, 19, 0.75) 75%
+    var(--surface-subtle) 25%,
+    var(--surface-mist) 50%,
+    var(--surface-subtle) 75%
   );
   background-size: 200% 100%;
   animation: kr-shimmer 1.8s ease-in-out infinite;
@@ -90,7 +115,11 @@
   animation: kr-beam-sweep 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* loader-2 (ravikatiyar162/loader-2) themed to Station Departure Board tokens */
+.kr-mist-drift {
+  animation: kr-mist-drift 10s ease-in-out infinite;
+}
+
+/* loader-2 (ravikatiyar162/loader-2) themed to dual Aqua Splash tokens */
 @keyframes pathTriangle {
   33% {
     stroke-dashoffset: 74;
@@ -161,7 +190,7 @@
 }
 
 .kr-loader {
-  --path: var(--muted-foreground);
+  --path: var(--text-muted);
   --dot: var(--accent);
   --duration: 3s;
   width: 36px;
@@ -229,7 +258,7 @@
 
 .kr-loader.kr-loader-triangle {
   width: 40px;
-  --dot: var(--ring);
+  --dot: var(--accent);
 }
 
 .kr-loader-sm .kr-loader.kr-loader-triangle {
@@ -245,6 +274,7 @@
 @media (prefers-reduced-motion: reduce) {
   .kr-skeleton,
   .kr-beam-sweep,
+  .kr-mist-drift,
   .kr-loader::before,
   .kr-loader svg polygon,
   .kr-loader svg rect,
@@ -256,5 +286,6 @@
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

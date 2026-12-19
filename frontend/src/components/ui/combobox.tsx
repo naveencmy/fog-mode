@@ -25,6 +25,8 @@ export interface ComboboxProps {
   error?: string;
   icon?: ReactNode;
   className?: string;
+  allowCustomValue?: boolean;
+  customValuePrefix?: string;
 }
 
 export function Combobox({
@@ -40,14 +42,18 @@ export function Combobox({
   error,
   icon,
   className,
+  allowCustomValue = false,
+  customValuePrefix = "Use train",
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const selected = options.find((opt) => opt.value === value);
+  const customCandidate = search.trim();
 
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label ? (
-        <label htmlFor={id} className="font-mono text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        <label htmlFor={id} className="text-xs font-semibold tracking-wide text-[var(--text-muted)]">
           {label}
         </label>
       ) : null}
@@ -62,31 +68,40 @@ export function Combobox({
             aria-invalid={Boolean(error)}
             disabled={disabled}
             className={cn(
-              "flex min-h-11 w-full items-center justify-between gap-2 rounded-[10px] border bg-secondary px-3.5 py-2 text-left text-sm transition-colors",
-              "hover:border-muted-foreground/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-[var(--surface)] px-3.5 py-2 text-left text-sm transition-colors",
+              "hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]",
               "disabled:cursor-not-allowed disabled:opacity-50",
-              error ? "border-destructive/70" : "border-input",
+              error ? "border-[var(--kr-critical)]" : "border-[var(--border)]",
             )}
           >
             <span className="flex min-w-0 items-center gap-2.5">
-              {icon ? <span className="shrink-0 text-accent">{icon}</span> : null}
+              {icon ? <span className="shrink-0 text-[var(--text-muted)]">{icon}</span> : null}
               {selected ? (
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium text-foreground tabular-telemetry">
+                  <span className="truncate font-medium text-[var(--text)]">
                     {selected.label}
                   </span>
                   {selected.sublabel ? (
-                    <span className="truncate text-xs text-muted-foreground tabular-telemetry">
+                    <span className="truncate text-xs text-[var(--text-muted)]">
                       {selected.sublabel}
                     </span>
                   ) : null}
                 </span>
+              ) : value ? (
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-mono font-medium text-[var(--text)]">
+                    Train {value}
+                  </span>
+                  <span className="truncate text-xs text-[var(--text-muted)]">
+                    Custom train number
+                  </span>
+                </span>
               ) : (
-                <span className="truncate text-muted-foreground">{placeholder}</span>
+                <span className="truncate text-[var(--text-muted)]">{placeholder}</span>
               )}
             </span>
 
-            <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <ChevronsUpDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
           </button>
         </PopoverPrimitive.Trigger>
 
@@ -94,7 +109,7 @@ export function Combobox({
           <PopoverPrimitive.Content
             align="start"
             sideOffset={6}
-            className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[260px] overflow-hidden rounded-[12px] border border-input bg-popover text-popover-foreground shadow-[0_20px_48px_-12px_rgba(0,0,0,0.88)]"
+            className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[260px] overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--kr-shadow-elevated)]"
           >
             <Command
               className="flex flex-col"
@@ -103,23 +118,41 @@ export function Combobox({
                 return haystack.includes(search.trim().toLowerCase()) ? 1 : 0;
               }}
             >
-              <div className="relative flex items-center gap-2 border-b border-border px-3 py-2.5">
-                <Search className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <div className="relative flex items-center gap-2 border-b border-[var(--border)] px-3 py-2.5">
+                <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
                 <Command.Input
+                  value={search}
+                  onValueChange={setSearch}
                   placeholder={searchPlaceholder}
-                  className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  className="w-full bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden"
                 >
-                  <span className="kr-beam-sweep block h-full w-2/5 bg-gradient-to-r from-transparent via-accent to-primary" />
+                  <span className="kr-beam-sweep block h-full w-2/5 bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent" />
                 </span>
               </div>
 
               <Command.List className="max-h-60 overflow-y-auto p-1.5">
-                <Command.Empty className="px-3 py-6 text-center text-xs text-muted-foreground">
-                  {emptyText}
+                <Command.Empty className="px-3 py-4 text-center text-xs text-[var(--text-muted)]">
+                  {allowCustomValue && customCandidate.length >= 3 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange(customCandidate);
+                        setSearch("");
+                        setOpen(false);
+                      }}
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--action)] bg-[var(--surface-mist)] px-3 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:bg-[var(--surface-subtle)]"
+                    >
+                      <span>{customValuePrefix}</span>
+                      <span className="font-mono font-bold text-[var(--action)]">{customCandidate}</span>
+                      <span>&rarr;</span>
+                    </button>
+                  ) : (
+                    emptyText
+                  )}
                 </Command.Empty>
 
                 {options.map((opt) => {
@@ -134,17 +167,17 @@ export function Combobox({
                         setOpen(false);
                       }}
                       className={cn(
-                        "flex cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-sm transition-colors select-none",
-                        "aria-selected:bg-accent/18 aria-selected:text-foreground",
-                        isSelected && "bg-card",
+                        "group flex cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-sm transition-colors select-none",
+                        "aria-selected:bg-[var(--surface-mist)] aria-selected:text-[var(--text)]",
+                        isSelected && "bg-[var(--surface-subtle)]",
                       )}
                     >
                       <div className="flex min-w-0 flex-col">
-                        <span className="truncate font-medium text-foreground tabular-telemetry">
+                        <span className="truncate font-medium text-[var(--text)]">
                           {opt.label}
                         </span>
                         {opt.sublabel ? (
-                          <span className="truncate text-xs text-muted-foreground tabular-telemetry">
+                          <span className="truncate text-xs text-[var(--text-muted)]">
                             {opt.sublabel}
                           </span>
                         ) : null}
@@ -152,13 +185,13 @@ export function Combobox({
 
                       <div className="flex shrink-0 items-center gap-2">
                         {opt.badge ? (
-                          <span className="rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-telemetry">
+                          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)] tabular-telemetry">
                             {opt.badge}
                           </span>
                         ) : null}
                         <Check
                           className={cn(
-                            "h-4 w-4 text-accent transition-opacity",
+                            "h-4 w-4 text-[var(--action)] transition-opacity",
                             isSelected ? "opacity-100" : "opacity-0",
                           )}
                           aria-hidden="true"
@@ -174,7 +207,7 @@ export function Combobox({
       </PopoverPrimitive.Root>
 
       {error ? (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-xs text-[var(--kr-critical)]">
           {error}
         </p>
       ) : null}

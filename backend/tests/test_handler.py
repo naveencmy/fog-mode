@@ -6,6 +6,7 @@ import copy
 from datetime import datetime
 from decimal import Decimal
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -22,7 +23,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from lambdas.risk_engine import handler  # noqa: E402
+from lambdas.risk_engine import handler, live_data, secrets_client  # noqa: E402
 
 HANDLER_PATH = ROOT_DIR / "lambdas" / "risk_engine" / "handler.py"
 REQUIREMENTS_PATH = ROOT_DIR / "lambdas" / "risk_engine" / "requirements.txt"
@@ -31,7 +32,7 @@ EXPECTED_CORS_HEADERS = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
-    "Access-Control-Allow-Methods": "OPTIONS,POST",
+    "Access-Control-Allow-Methods": "OPTIONS,GET,POST",
 }
 
 
@@ -150,6 +151,21 @@ def _sample_trip_101(**overrides: Any) -> dict[str, Any]:
     return base
 
 
+def _sample_secrets(**overrides: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "RAIL_API_KEY": "",
+        "RAIL_API_URL": "",
+        "USE_LIVE_RAIL_API": False,
+        "OPEN_METEO_API_KEY": "",
+        "EXTERNAL_WEATHER_ENDPOINT": "https://api.open-meteo.com/v1/forecast",
+        "ENABLE_LIVE_WEATHER": False,
+        "LOCALSTACK_ENDPOINT": "",
+        "LOCALSTACK_AUTH_TOKEN": "",
+    }
+    base.update(overrides)
+    return base
+
+
 def _setup_env_and_fakes(
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -158,7 +174,9 @@ def _setup_env_and_fakes(
     stations_table: str = "StationsTable",
     scan_page_size: int = 100,
     sns_error: Exception | None = None,
+    secrets_override: dict[str, Any] | None = None,
 ) -> tuple[_FakeDynamoDBResource, _FakeSNSClient]:
+    secrets_client.clear_cache()
     fake_ddb = _FakeDynamoDBResource(
         trips_table=trips_table,
         stations_table=stations_table,
@@ -169,11 +187,16 @@ def _setup_env_and_fakes(
     monkeypatch.setenv("AWS_REGION", "ap-south-1")
     monkeypatch.setenv("TRIPS_TABLE", trips_table)
     monkeypatch.setenv("STATIONS_TABLE", stations_table)
+    monkeypatch.setenv("SECRET_NAME", "fog-mode/test/credentials")
     if topic_arn is None:
         monkeypatch.delenv("SNS_TOPIC_ARN", raising=False)
     else:
         monkeypatch.setenv("SNS_TOPIC_ARN", topic_arn)
 
+    loaded_secrets = _sample_secrets(**(secrets_override or {}))
+    monkeypatch.setattr(handler, "get_secrets", lambda *args, **kwargs: dict(loaded_secrets))
+    monkeypatch.setattr(live_data, "get_secrets", lambda *args, **kwargs: dict(loaded_secrets))
+    monkeypatch.setattr(secrets_client, "get_secrets", lambda *args, **kwargs: dict(loaded_secrets))
     monkeypatch.setattr(handler, "create_clients", lambda endpoint_url, region_name: (fake_ddb, fake_sns))
     return fake_ddb, fake_sns
 
@@ -238,7 +261,7 @@ def _make_apigw_v2(
 
 def test_handler_dependency_purity_and_requirements_txt() -> None:
     tree = ast.parse(HANDLER_PATH.read_text(encoding="utf-8"))
-    allowed_roots = set(sys.stdlib_module_names) | {"boto3", "botocore", "engine", "lambdas"}
+    allowed_roots = set(sys.stdlib_module_names) | {"boto3", "botocore", "engine", "live_data", "secrets_client", "lambdas"}
     imported_roots: set[str] = set()
 
     for node in ast.walk(tree):
@@ -246,7 +269,7 @@ def test_handler_dependency_purity_and_requirements_txt() -> None:
             for alias in node.names:
                 imported_roots.add(alias.name.split(".")[0])
         elif isinstance(node, ast.ImportFrom):
-            if node.level > 0 and node.module in ("engine", None):
+            if node.level > 0 and node.module in ("engine", "live_data", "secrets_client", None):
                 continue
             if node.module is not None:
                 imported_roots.add(node.module.split(".")[0])
@@ -304,6 +327,7 @@ def _norm_config(cfg: dict[str, Any]) -> dict[str, str | None]:
         "trips_table": "TRIPS_TABLE",
         "stations_table": "STATIONS_TABLE",
         "sns_topic_arn": "SNS_TOPIC_ARN",
+        "secret_name": "SECRET_NAME",
     }
     return {aliases.get(k.lower(), k): v for k, v in cfg.items()}
 
@@ -319,6 +343,7 @@ def _norm_config(cfg: dict[str, Any]) -> dict[str, str | None]:
                 "TRIPS_TABLE": "TripsTable",
                 "STATIONS_TABLE": "StationsTable",
                 "SNS_TOPIC_ARN": None,
+                "SECRET_NAME": None,
             },
         ),
         (
@@ -328,6 +353,7 @@ def _norm_config(cfg: dict[str, Any]) -> dict[str, str | None]:
                 "TRIPS_TABLE": "\t",
                 "STATIONS_TABLE": "  ",
                 "SNS_TOPIC_ARN": "",
+                "SECRET_NAME": "  ",
             },
             {
                 "AWS_ENDPOINT_URL": None,
@@ -335,6 +361,7 @@ def _norm_config(cfg: dict[str, Any]) -> dict[str, str | None]:
                 "TRIPS_TABLE": "TripsTable",
                 "STATIONS_TABLE": "StationsTable",
                 "SNS_TOPIC_ARN": None,
+                "SECRET_NAME": None,
             },
         ),
         (
@@ -344,6 +371,7 @@ def _norm_config(cfg: dict[str, Any]) -> dict[str, str | None]:
                 "TRIPS_TABLE": " CustomTrips ",
                 "STATIONS_TABLE": " CustomStations ",
                 "SNS_TOPIC_ARN": " arn:aws:sns:us-west-2:123:Topic ",
+                "SECRET_NAME": " fog-mode/prod/credentials ",
             },
             {
                 "AWS_ENDPOINT_URL": "http://localhost:4566",
@@ -351,6 +379,35 @@ def _norm_config(cfg: dict[str, Any]) -> dict[str, str | None]:
                 "TRIPS_TABLE": "CustomTrips",
                 "STATIONS_TABLE": "CustomStations",
                 "SNS_TOPIC_ARN": "arn:aws:sns:us-west-2:123:Topic",
+                "SECRET_NAME": "fog-mode/prod/credentials",
+            },
+        ),
+        (
+            {
+                "USE_LOCALSTACK": "1",
+                "SECRET_NAME": "fog-mode/dev/credentials",
+            },
+            {
+                "AWS_ENDPOINT_URL": "http://localhost:4566",
+                "AWS_REGION": "ap-south-1",
+                "TRIPS_TABLE": "TripsTable",
+                "STATIONS_TABLE": "StationsTable",
+                "SNS_TOPIC_ARN": None,
+                "SECRET_NAME": "fog-mode/dev/credentials",
+            },
+        ),
+        (
+            {
+                "LOCALSTACK_ENDPOINT": " http://localstack:4566 ",
+                "SECRET_NAME": "fog-mode/dev/credentials",
+            },
+            {
+                "AWS_ENDPOINT_URL": "http://localstack:4566",
+                "AWS_REGION": "ap-south-1",
+                "TRIPS_TABLE": "TripsTable",
+                "STATIONS_TABLE": "StationsTable",
+                "SNS_TOPIC_ARN": None,
+                "SECRET_NAME": "fog-mode/dev/credentials",
             },
         ),
     ],
@@ -692,6 +749,7 @@ def test_apigw_unexpected_backend_error_returns_500_with_cors(
     def broken_clients(endpoint_url: str | None, region_name: str) -> tuple[Any, Any]:
         raise RuntimeError("DynamoDB connection refused")
 
+    monkeypatch.setattr(handler, "get_secrets", lambda *args, **kwargs: _sample_secrets())
     monkeypatch.setattr(handler, "create_clients", broken_clients)
     resp = handler.lambda_handler(_make_apigw_v1({"tripId": "TRIP-101"}), None)
     assert resp["statusCode"] == 500
@@ -977,3 +1035,170 @@ def test_critical_without_fallback_message_states_no_fallback_available(
     assert "12301" in msg and "12423" in msg
     assert "NDLS" in msg
     assert "No fallback train available" in msg
+
+
+def test_apigw_get_trips_and_get_stations_return_live_tables(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("USE_LOCALSTACK", raising=False)
+    monkeypatch.delenv("LOCALSTACK_ENDPOINT", raising=False)
+    monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
+    fake_ddb, _ = _setup_env_and_fakes(monkeypatch)
+    fake_ddb.seed_trip({**_sample_trip_101(), "tripId": "TRIP-101", "status": "SAFE", "riskScore": 30})
+    fake_ddb.seed_trip({**_sample_trip_101(), "tripId": "TRIP-INACTIVE", "active": False})
+    fake_ddb.seed_station(_sample_station_ndls())
+    fake_ddb.seed_station({**_sample_station_ndls(), "stationCode": "CNB"})
+
+    trips_resp = handler.lambda_handler(_make_apigw_v2(method="GET", raw_path="/trips"), None)
+    assert trips_resp["statusCode"] == 200
+    _assert_cors_headers(trips_resp)
+    trips_body = json.loads(trips_resp["body"])
+    assert [t["tripId"] for t in trips_body["trips"]] == ["TRIP-101"]
+    assert trips_body["secretsLoaded"] is True
+    assert trips_body["secretsSource"] == "aws-secrets-manager"
+    assert "RAIL_API_KEY" not in trips_resp["body"]
+
+    monkeypatch.setenv("USE_LOCALSTACK", "1")
+    stations_resp = handler.lambda_handler(_make_apigw_v2(method="GET", raw_path="/stations"), None)
+    assert stations_resp["statusCode"] == 200
+    _assert_cors_headers(stations_resp)
+    stations_body = json.loads(stations_resp["body"])
+    assert {s["stationCode"] for s in stations_body["stations"]} == {"NDLS", "CNB"}
+    assert stations_body["secretsLoaded"] is True
+    assert stations_body["secretsSource"] == "localstack-secrets-manager"
+    assert "RAIL_API_KEY" not in stations_resp["body"]
+
+
+def test_apigw_evaluate_trip_reports_secrets_metadata_without_leaking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("USE_LOCALSTACK", "1")
+    fake_ddb, _ = _setup_env_and_fakes(
+        monkeypatch,
+        secrets_override={
+            "RAIL_API_KEY": "super-secret-rail-key",
+            "OPEN_METEO_API_KEY": "super-secret-meteo-key",
+            "LOCALSTACK_AUTH_TOKEN": "super-secret-ls-token",
+        },
+    )
+    fake_ddb.seed_station(_sample_station_ndls())
+    fake_ddb.seed_trip(_sample_trip_101())
+
+    resp = handler.lambda_handler(_make_apigw_v1({"tripId": "TRIP-101"}), None)
+    assert resp["statusCode"] == 200
+    body = json.loads(resp["body"])
+    assert body["telemetry"]["secretsLoaded"] is True
+    assert body["telemetry"]["secretsSource"] == "localstack-secrets-manager"
+    for secret_val in (
+        "super-secret-rail-key",
+        "super-secret-meteo-key",
+        "super-secret-ls-token",
+    ):
+        assert secret_val not in resp["body"]
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        _make_apigw_v2(method="GET", raw_path="/trips"),
+        _make_apigw_v2(method="GET", raw_path="/stations"),
+        _make_apigw_v1({"tripId": "TRIP-101"}),
+    ],
+)
+def test_apigw_secrets_manager_error_fails_loudly_with_500(
+    monkeypatch: pytest.MonkeyPatch,
+    event: dict[str, Any],
+) -> None:
+    _setup_env_and_fakes(monkeypatch)
+
+    def raise_sm_error(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        raise handler.SecretsManagerError("Secret 'fog-mode/test' not found")
+
+    monkeypatch.setattr(handler, "get_secrets", raise_sm_error)
+    resp = handler.lambda_handler(event, None)
+    assert resp["statusCode"] == 500
+    _assert_cors_headers(resp)
+    body = json.loads(resp["body"])
+    assert "Secret" in body["error"]
+
+
+def test_scheduled_event_secrets_manager_error_logs_and_reraises_before_scan(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.ERROR)
+    fake_ddb, _ = _setup_env_and_fakes(monkeypatch)
+
+    def raise_sm_error(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        raise handler.SecretsManagerError("Secret 'fog-mode/test' missing")
+
+    monkeypatch.setattr(handler, "get_secrets", raise_sm_error)
+
+    with pytest.raises(handler.SecretsManagerError, match="missing"):
+        handler.lambda_handler({"source": "fog-mode.scheduler"}, None)
+
+    assert fake_ddb.store["scan_calls"] == []
+    assert any(r.levelno == logging.ERROR for r in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "invalid_secret",
+    [
+        {"ENABLE_LIVE_WEATHER": True},
+        {
+            "ENABLE_LIVE_WEATHER": False,
+            "USE_LIVE_RAIL_API": True,
+            "EXTERNAL_WEATHER_ENDPOINT": "https://api.open-meteo.com/v1/forecast",
+        },
+    ],
+)
+def test_scheduled_event_invalid_secret_in_loop_logs_and_reraises(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    invalid_secret: dict[str, Any],
+) -> None:
+    caplog.set_level(logging.ERROR)
+    fake_ddb, _ = _setup_env_and_fakes(monkeypatch)
+    fake_ddb.seed_station({**_sample_station_ndls(), "lat": 28.6429, "lon": 77.2191})
+    fake_ddb.seed_trip(_sample_trip_101())
+
+    monkeypatch.setattr(handler, "get_secrets", lambda *args, **kwargs: dict(invalid_secret))
+
+    with pytest.raises(handler.SecretsManagerError):
+        handler.lambda_handler({"source": "fog-mode.scheduler"}, None)
+
+    assert len(fake_ddb.store["scan_calls"]) == 1
+    assert any(r.levelno == logging.ERROR for r in caplog.records)
+
+
+@pytest.mark.skipif(
+    os.environ.get("RUN_LOCALSTACK_TESTS") != "1",
+    reason="Set RUN_LOCALSTACK_TESTS=1 to run live LocalStack handler integration tests",
+)
+def test_live_localstack_handler_get_evaluate_and_missing_secret_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secrets_client.clear_cache()
+
+    trips_resp = handler.lambda_handler(_make_apigw_v2(method="GET", raw_path="/trips"), None)
+    assert trips_resp["statusCode"] == 200
+    trips_body = json.loads(trips_resp["body"])
+    assert trips_body["secretsLoaded"] is True
+    assert trips_body["secretsSource"] == "localstack-secrets-manager"
+    assert any(t["tripId"] == "TRIP-101" for t in trips_body["trips"])
+
+    stations_resp = handler.lambda_handler(_make_apigw_v2(method="GET", raw_path="/stations"), None)
+    assert stations_resp["statusCode"] == 200
+    stations_body = json.loads(stations_resp["body"])
+    assert stations_body["secretsLoaded"] is True
+    assert len(stations_body["stations"]) == 9
+
+    eval_resp = handler.lambda_handler(_make_apigw_v1({"tripId": "TRIP-101"}), None)
+    assert eval_resp["statusCode"] == 200
+    eval_body = json.loads(eval_resp["body"])
+    assert eval_body["telemetry"]["secretsLoaded"] is True
+    assert eval_body["telemetry"]["secretsSource"] == "localstack-secrets-manager"
+
+    # Missing secret must fail loudly with HTTP 500
+    monkeypatch.setenv("SECRET_NAME", "fog-mode/does-not-exist/invalid")
+    secrets_client.clear_cache()
+    fail_resp = handler.lambda_handler(_make_apigw_v2(method="GET", raw_path="/trips"), None)
+    assert fail_resp["statusCode"] == 500

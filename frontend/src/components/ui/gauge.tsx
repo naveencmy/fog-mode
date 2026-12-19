@@ -1,13 +1,9 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
-  animate,
   motion,
   useInView,
-  useMotionValue,
-  useMotionValueEvent,
   useSpring,
   useTransform,
-  type AnimationPlaybackControls,
 } from "motion/react";
 import { cn } from "@/lib/utils";
 import type { RiskStatus } from "@/types/api";
@@ -28,17 +24,11 @@ function usePrefersReducedMotion() {
   );
 }
 
-const FILL = { visualDuration: 0.6, bounce: 0 };
+const FILL = { visualDuration: 0.55, bounce: 0 };
 const CX = 100;
 const CY = 100;
-const R = 84;
-const TICKS = 41;
-const TICK_IN = R - 8;
-const TICK_OUT = R + 8;
-const PEAK_IN = R - 13;
-const PEAK_OUT = R + 13;
-const PEAK_HOLD = 900;
-const PEAK_FALL = { duration: 0.45, ease: [0.55, 0, 1, 0.45] } as const;
+const R = 78;
+const ARC_PATH = `M ${CX - R} ${CY} A ${R} ${R} 0 0 1 ${CX + R} ${CY}`;
 
 function pointAt(percent: number, radius: number) {
   const angle = Math.PI * (1 - percent / 100);
@@ -46,12 +36,12 @@ function pointAt(percent: number, radius: number) {
   return [round(CX + radius * Math.cos(angle)), round(CY - radius * Math.sin(angle))];
 }
 
-const TICK_PERCENTS = Array.from({ length: TICKS }, (_, i) => (i / (TICKS - 1)) * 100);
+const TICK_PERCENTS = [0, 25, 50, 75, 100];
 
-const STATUS_SWEEP_COLOR: Record<RiskStatus, string> = {
-  SAFE: "data-[lit=true]:stroke-[#16A34A]",
-  AT_RISK: "data-[lit=true]:stroke-[#D97706]",
-  CRITICAL: "data-[lit=true]:stroke-[#ff6369]",
+const STATUS_STROKE: Record<RiskStatus, string> = {
+  SAFE: "var(--kr-safe)",
+  AT_RISK: "var(--kr-at-risk)",
+  CRITICAL: "var(--kr-critical)",
 };
 
 const STATUS_LABEL: Record<RiskStatus, string> = {
@@ -64,6 +54,7 @@ export interface RiskGaugeProps {
   status: RiskStatus;
   riskScore?: number | null;
   label?: string;
+  qualitativeSubtitle?: string;
   threshold?: number;
   className?: string;
 }
@@ -72,13 +63,12 @@ export function RiskGauge({
   status,
   riskScore,
   label = "Connection Risk Index",
+  qualitativeSubtitle = "Connection risk band",
   threshold = 70,
   className,
 }: RiskGaugeProps) {
   const reduceMotion = usePrefersReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
-  const tickRefs = useRef<(SVGLineElement | null)[]>([]);
-  const lit = useRef(0);
   const inView = useInView(rootRef, { once: true });
 
   const hasScore = typeof riskScore === "number" && Number.isFinite(riskScore);
@@ -89,46 +79,16 @@ export function RiskGauge({
 
   const progress = useSpring(0, FILL);
   const shown = useTransform(progress, (v) => Math.round(v));
-  const peak = useMotionValue(0);
-  const fall = useRef<AnimationPlaybackControls>(undefined);
+  const pathLength = useTransform(progress, (v) => Math.min(1, Math.max(0, v / 100)));
 
   useEffect(() => {
     if (!inView) return;
     if (reduceMotion) progress.jump(clamped);
     else progress.set(clamped);
-    if (clamped >= peak.get()) return;
-    const timer = setTimeout(() => {
-      fall.current?.stop();
-      if (reduceMotion) peak.jump(clamped);
-      else fall.current = animate(peak, clamped, PEAK_FALL);
-    }, PEAK_HOLD);
-    return () => clearTimeout(timer);
-  }, [clamped, inView, reduceMotion, progress, peak]);
+  }, [clamped, inView, reduceMotion, progress]);
 
-  useEffect(() => () => fall.current?.stop(), []);
-
-  useMotionValueEvent(progress, "change", (v) => {
-    if (v > peak.get()) {
-      fall.current?.stop();
-      peak.set(v);
-    }
-    const count = v < 0.5 ? 0 : TICK_PERCENTS.filter((p) => p <= v + 0.5).length;
-    const before = lit.current;
-    if (count === before) return;
-    for (let i = Math.min(count, before); i < Math.max(count, before); i++) {
-      const tick = tickRefs.current[i];
-      if (tick) tick.dataset.lit = String(i < count);
-    }
-    lit.current = count;
-  });
-
-  const peakOpacity = useTransform([peak, progress], ([p, v]: number[]) =>
-    Math.min(Math.max((p - v - 1) / 3, 0), 1),
-  );
-  const px1 = useTransform(peak, (p) => pointAt(p, PEAK_IN)[0]);
-  const py1 = useTransform(peak, (p) => pointAt(p, PEAK_IN)[1]);
-  const px2 = useTransform(peak, (p) => pointAt(p, PEAK_OUT)[0]);
-  const py2 = useTransform(peak, (p) => pointAt(p, PEAK_OUT)[1]);
+  const [tx1, ty1] = pointAt(threshold, R - 8);
+  const [tx2, ty2] = pointAt(threshold, R + 8);
 
   return (
     <div
@@ -139,72 +99,84 @@ export function RiskGauge({
       aria-valuemax={100}
       aria-valuenow={hasScore ? clamped : undefined}
       aria-valuetext={hasScore ? `${clamped} out of 100, ${STATUS_LABEL[status]}` : STATUS_LABEL[status]}
-      className={cn("flex w-full max-w-[280px] flex-col items-center", className)}
+      className={cn("flex w-full max-w-[260px] flex-col items-center", className)}
     >
       <div className="relative w-full">
-        <svg viewBox="0 0 200 112" className="block w-full overflow-visible" fill="none" aria-hidden="true">
-          {TICK_PERCENTS.map((p, i) => {
-            const [x1, y1] = pointAt(p, TICK_IN);
-            const [x2, y2] = pointAt(p, TICK_OUT);
-            const danger = p > threshold;
+        <svg viewBox="0 0 200 114" className="block w-full overflow-visible" fill="none" aria-hidden="true">
+          {/* Outer subtle scale ticks */}
+          {TICK_PERCENTS.map((p) => {
+            const [x1, y1] = pointAt(p, R + 9);
+            const [x2, y2] = pointAt(p, R + 13);
             return (
               <line
-                key={i}
-                ref={(el) => {
-                  tickRefs.current[i] = el;
-                }}
+                key={p}
                 x1={x1}
                 y1={y1}
                 x2={x2}
                 y2={y2}
-                data-lit="false"
-                strokeWidth={2.5}
+                stroke="var(--border)"
+                strokeWidth={1.5}
                 strokeLinecap="round"
-                className={cn(
-                  "transition-[stroke] duration-150 ease-out motion-reduce:transition-none",
-                  danger ? "stroke-destructive/30" : "stroke-border",
-                  STATUS_SWEEP_COLOR[status],
-                )}
               />
             );
           })}
 
-          <motion.line
-            x1={px1}
-            y1={py1}
-            x2={px2}
-            y2={py2}
-            style={{ opacity: peakOpacity }}
-            strokeWidth={2}
+          {/* Track arc */}
+          <path
+            d={ARC_PATH}
+            stroke="var(--border)"
+            strokeWidth={10}
             strokeLinecap="round"
-            className="stroke-foreground"
+            fill="none"
+          />
+
+          {/* Semantic progress arc */}
+          <motion.path
+            d={ARC_PATH}
+            stroke={STATUS_STROKE[status]}
+            strokeWidth={10}
+            strokeLinecap="round"
+            fill="none"
+            style={{ pathLength }}
+          />
+
+          {/* Critical threshold marker */}
+          <line
+            x1={tx1}
+            y1={ty1}
+            x2={tx2}
+            y2={ty2}
+            stroke="var(--text-muted)"
+            strokeOpacity={0.55}
+            strokeWidth={1.5}
+            strokeLinecap="round"
           />
         </svg>
 
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 flex flex-col items-center justify-end"
+          className="absolute inset-x-0 bottom-1 flex flex-col items-center justify-end"
         >
           {hasScore ? (
-            <div className="flex items-baseline text-4xl font-semibold tracking-tight text-foreground tabular-telemetry sm:text-[42px]">
+            <div className="flex items-baseline text-4xl font-semibold tracking-tight text-[var(--text)] tabular-telemetry sm:text-[42px]">
               <motion.span>{shown}</motion.span>
-              <span className="ml-1 text-base font-medium text-muted-foreground">/100</span>
+              <span className="ml-1 text-sm font-medium text-[var(--text-muted)]">/100</span>
             </div>
           ) : (
             <div className="flex flex-col items-center text-center">
-              <span className="font-mono text-lg font-bold tracking-wider text-foreground uppercase">
+              <span className="text-lg font-bold tracking-tight text-[var(--text)]">
                 {STATUS_LABEL[status]}
               </span>
-              <span className="text-[11px] text-muted-foreground">Backend risk band</span>
+              <span className="text-[11px] text-[var(--text-muted)]">{qualitativeSubtitle}</span>
             </div>
           )}
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="mt-2.5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
         <span>{label}</span>
         {!hasScore ? (
-          <span className="rounded-md border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground uppercase">
+          <span className="rounded-full border border-[var(--border)] bg-[var(--surface-mist)] px-2 py-0.5 text-[11px] font-medium text-[var(--text)]">
             Qualitative
           </span>
         ) : null}

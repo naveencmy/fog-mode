@@ -17,11 +17,6 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * Sparkline integrated from 21st.dev (starc007/beui-sparkline, id 50393)
- * and adapted to Kernelraise Winter Intelligence tokens.
- */
-
 const SPRING_LAYOUT = {
   type: "spring",
   stiffness: 360,
@@ -200,7 +195,7 @@ export function Sparkline({
   label,
   variant = "area",
   curve = "monotone",
-  color = "#c34a31",
+  color = "var(--accent)",
   height = 56,
   strokeWidth = 2,
   interactive = true,
@@ -317,7 +312,7 @@ export function Sparkline({
               cx={0}
               cy={0}
               fill="currentColor"
-              stroke="#1e1810"
+              stroke="var(--surface)"
               strokeWidth={2}
               initial={false}
               animate={{ x: x(dotIndex), y: y(dotValue) }}
@@ -373,10 +368,10 @@ export function Sparkline({
           id={tooltipId}
           className="min-w-[84px] shrink-0 text-right tabular-telemetry"
         >
-          <div className="font-mono text-sm font-semibold text-foreground">
+          <div className="font-mono text-sm font-semibold text-[var(--text)]">
             {dotValue !== null && dotValue !== undefined ? formatValue(dotValue) : "—"}
           </div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-[11px] text-[var(--text-muted)]">
             {inspecting && active !== null ? sampleLabel(active) : "Latest"}
           </div>
         </div>

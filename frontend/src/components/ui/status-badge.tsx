@@ -18,17 +18,17 @@ const STATUS_META: Record<
 > = {
   SAFE: {
     label: "SAFE",
-    container: "bg-[#16A34A]/16 text-[#86efac] border-[#16A34A]/45",
+    container: "bg-[var(--kr-safe-bg)] text-[var(--kr-safe)] border-[var(--kr-safe-border)]",
     Icon: CheckCircle2,
   },
   AT_RISK: {
     label: "AT RISK",
-    container: "bg-[#D97706]/18 text-[#fcd34d] border-[#D97706]/50",
+    container: "bg-[var(--kr-at-risk-bg)] text-[var(--kr-at-risk)] border-[var(--kr-at-risk-border)]",
     Icon: AlertTriangle,
   },
   CRITICAL: {
     label: "CRITICAL",
-    container: "bg-[#ff6369]/18 text-[#ffb3b6] border-[#ff6369]/55",
+    container: "bg-[var(--kr-critical-bg)] text-[var(--kr-critical)] border-[var(--kr-critical-border)]",
     Icon: OctagonAlert,
   },
 };
@@ -48,7 +48,7 @@ export function StatusBadge({ status, size = "md", className }: StatusBadgeProps
       role="status"
       aria-label={`Connection status: ${meta.label}`}
       className={cn(
-        "inline-flex items-center rounded-full border font-mono font-bold tracking-wider uppercase",
+        "inline-flex items-center rounded-full border font-semibold tracking-wide uppercase",
         meta.container,
         SIZE_STYLES[size],
         className,
@@ -77,12 +77,12 @@ export function MonitoringBadge({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-full border border-[#D97706]/45 bg-[#D97706]/16 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#fcd34d]",
+          "inline-flex items-center gap-1.5 rounded-full border border-[var(--kr-at-risk-border)] bg-[var(--kr-at-risk-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--kr-at-risk)]",
           className,
         )}
       >
         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>STALE TELEMETRY</span>
+        <span>Stale Telemetry</span>
       </span>
     );
   }
@@ -90,18 +90,21 @@ export function MonitoringBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
         active
-          ? "border-accent/50 bg-accent/15 text-[#ffb8a6]"
-          : "border-border bg-secondary text-muted-foreground",
+          ? "border-[var(--accent)]/50 bg-[var(--surface-mist)] text-[var(--text)]"
+          : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]",
         className,
       )}
     >
       <Radio
-        className={cn("h-3.5 w-3.5", active && "motion-safe:animate-pulse text-ring")}
+        className={cn(
+          "h-3.5 w-3.5",
+          active ? "text-[var(--action)] motion-safe:animate-pulse" : "text-[var(--text-muted)]",
+        )}
         aria-hidden="true"
       />
-      <span>{active ? (simulated ? "LIVE (SIMULATED)" : "MONITORING ACTIVE") : "STANDBY"}</span>
+      <span>{active ? (simulated ? "Live (Simulated)" : "Monitoring Active") : "Standby"}</span>
     </span>
   );
 }

@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowRight, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { ArrowRight, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 export interface MetroHeroProps {
@@ -7,28 +7,25 @@ export interface MetroHeroProps {
   title?: string;
   scrollHint?: string;
   tagline?: string;
-  signature?: { name: string; url: string } | false;
   /** Total input distance (px) needed to scrub the full video. */
   scrubDistance?: number;
   /** Release page scroll lock once scrubbed to the end. */
   releaseOnEnd?: boolean;
   /** Render sized to fit inside a dashboard container instead of full 100dvh. */
   contained?: boolean;
+  onEnterDashboard?: () => void;
   onConfigureJourney?: () => void;
   onSkipToContent?: () => void;
+  onScrollComplete?: () => void;
   className?: string;
   style?: CSSProperties;
 }
 
 const DEFAULT_VIDEO =
   "https://cdn.21st.dev/assets/mirror/21/21a77eac28eacbb7e142016eefeaa0b4a766619e51113629a3bc6df6af066c0f.mp4";
-const DEFAULT_SIGNATURE = {
-  name: "guglielmogiannattasio.exe",
-  url: "https://www.guglielmogiannattasio.it",
-};
 
-const COL_BG = "#16120b";
-const COL_TEXT = "#f3ead3";
+const COL_BG = "#060C0D";
+const COL_TEXT = "#E8F6F7";
 
 function clamp(v: number, min: number, max: number) {
   return Math.min(max, Math.max(min, v));
@@ -39,12 +36,13 @@ export default function MetroHero({
   title = "KERNELRAISE",
   scrollHint = "SCROLL TO SCRUB",
   tagline = "Every winter rail connection, predicted before fog hits.",
-  signature = DEFAULT_SIGNATURE,
   scrubDistance = 2400,
   releaseOnEnd = true,
   contained = false,
+  onEnterDashboard,
   onConfigureJourney,
   onSkipToContent,
+  onScrollComplete,
   className,
   style,
 }: MetroHeroProps) {
@@ -59,6 +57,9 @@ export default function MetroHero({
   const [released, setReleased] = useState(false);
   const releaseFnRef = useRef<(() => void) | null>(null);
   const resetFnRef = useRef<(() => void) | null>(null);
+  const onScrollCompleteRef = useRef(onScrollComplete);
+  onScrollCompleteRef.current = onScrollComplete;
+  const completedRef = useRef(false);
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -206,6 +207,10 @@ export default function MetroHero({
 
       if (releaseOnEnd && targetProgress >= 0.995 && deltaY > 0) {
         releaseLock();
+        if (!completedRef.current) {
+          completedRef.current = true;
+          onScrollCompleteRef.current?.();
+        }
         return false;
       }
 
@@ -289,9 +294,13 @@ export default function MetroHero({
     };
   }, [scrubDistance, releaseOnEnd]);
 
-  const handleSkipClick = () => {
+  const handleEnterClick = () => {
     releaseFnRef.current?.();
-    onSkipToContent?.();
+    if (onEnterDashboard) {
+      onEnterDashboard();
+    } else {
+      onSkipToContent?.();
+    }
   };
 
   const handleJourneyClick = () => {
@@ -305,7 +314,7 @@ export default function MetroHero({
       className={cn(
         "relative w-full overflow-hidden",
         contained
-          ? "h-[min(76vh,620px)] rounded-[14px] border-2 border-foreground/75 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.88)]"
+          ? "h-[min(76vh,620px)] rounded-[14px] border border-[#1F5160] shadow-[0_24px_60px_-18px_rgba(0,0,0,0.88)]"
           : "h-dvh",
         className,
       )}
@@ -336,50 +345,52 @@ export default function MetroHero({
         }}
       />
 
-      {/* Warm espresso & terracotta atmospheric vignette matching station-board theme */}
+      {/* Deep oceanic slate vignette matching Aqua Splash rail-dispatch theme */}
       <div
         aria-hidden="true"
         style={{
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(180deg, rgba(22,18,11,0.55), rgba(22,18,11,0.18) 35%, rgba(22,18,11,0.35) 70%, rgba(22,18,11,0.88))",
+            "linear-gradient(180deg, rgba(6,12,13,0.58), rgba(6,12,13,0.20) 35%, rgba(6,12,13,0.38) 70%, rgba(6,12,13,0.90))",
           pointerEvents: "none",
         }}
       />
 
       {/* Top HUD bar inside hero */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-5 pt-4">
-        <span className="rounded-full border border-foreground/30 bg-card/85 px-3 py-1 font-mono text-[11px] font-bold tracking-[0.18em] text-foreground uppercase backdrop-blur-xs">
+        <span className="rounded-full border border-[#1F5160] bg-[#0D3443]/85 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-[#E8F6F7] uppercase backdrop-blur-xs">
           RAIL TRANSIT CINEMA · LIVE SCRUB
         </span>
 
-        <div className="flex items-center gap-2">
-          {released ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {released && contained ? (
             <button
               type="button"
               onClick={() => resetFnRef.current?.()}
-              className="inline-flex items-center gap-1.5 rounded-[8px] border border-input bg-card/90 px-3 py-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#1F5160] bg-[#0D3443]/90 px-3.5 py-1.5 text-xs font-medium text-[#E8F6F7] transition-colors hover:bg-[#123D4A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7DDDD6]"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <RotateCcw className="h-3.5 w-3.5 text-[#7DDDD6]" aria-hidden="true" />
               <span>Re-lock Scrub</span>
             </button>
-          ) : (
+          ) : null}
+
+          {onEnterDashboard || onSkipToContent ? (
             <button
               type="button"
-              onClick={handleSkipClick}
-              className="inline-flex items-center gap-1.5 rounded-[8px] border border-input bg-card/90 px-3 py-1.5 font-mono text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
+              onClick={handleEnterClick}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#1F5160] bg-[#0D3443]/90 px-4 py-1.5 text-xs font-semibold text-[#E8F6F7] transition-colors hover:bg-[#123D4A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7DDDD6]"
             >
-              <span>Skip to Telemetry</span>
-              <ArrowDown className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <span>Enter Dashboard</span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#7DDDD6]" aria-hidden="true" />
             </button>
-          )}
+          ) : null}
 
           {onConfigureJourney ? (
             <button
               type="button"
               onClick={handleJourneyClick}
-              className="inline-flex items-center gap-1.5 rounded-[8px] border border-ring/60 bg-accent px-3 py-1.5 font-mono text-xs font-semibold text-accent-foreground transition-colors hover:bg-[#d1543a]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-transparent bg-[#7DDDD6] px-4 py-1.5 text-xs font-semibold text-[#092B39] transition-colors hover:bg-[#95E7E1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7DDDD6]"
             >
               <span>Configure Journey</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -464,7 +475,7 @@ export default function MetroHero({
           flexDirection: "column",
           alignItems: "center",
           gap: 8,
-          color: "rgba(243,234,211,0.85)",
+          color: "rgba(232, 246, 247, 0.85)",
           fontFamily: "var(--kr-font-mono)",
           fontSize: "clamp(10px, 1.3vw, 12px)",
           fontWeight: 600,
@@ -486,7 +497,7 @@ export default function MetroHero({
         </svg>
       </div>
 
-      {/* Bottom terracotta progress line */}
+      {/* Bottom Aqua Splash progress line */}
       <div
         style={{
           position: "absolute",
@@ -494,7 +505,7 @@ export default function MetroHero({
           right: 0,
           bottom: 0,
           height: 3,
-          background: "rgba(243,234,211,0.16)",
+          background: "rgba(232, 246, 247, 0.16)",
         }}
       >
         <div
@@ -502,48 +513,12 @@ export default function MetroHero({
           style={{
             height: "100%",
             width: "100%",
-            background: "linear-gradient(90deg, #c34a31, #e0573d, #f3ead3)",
+            background: "linear-gradient(90deg, #4D7072, #85CED1, #E8F6F7)",
             transform: "scaleX(0)",
             transformOrigin: "left center",
           }}
         />
       </div>
-
-      {signature ? (
-        <span
-          style={{
-            position: "absolute",
-            right: "clamp(12px, 2.5vw, 24px)",
-            bottom: "clamp(10px, 2vw, 18px)",
-            fontFamily: "var(--kr-font-mono)",
-            fontWeight: 500,
-            fontSize: "clamp(10px, 1.2vw, 12px)",
-            letterSpacing: "0.02em",
-            color: "rgba(176,162,132,0.7)",
-            zIndex: 2,
-          }}
-        >
-          by{" "}
-          <a
-            href={signature.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              color: "rgba(176,162,132,0.75)",
-              textDecoration: "none",
-              transition: "color 0.2s ease",
-            }}
-            onMouseEnter={(e: MouseEvent<HTMLAnchorElement>) => {
-              e.currentTarget.style.color = COL_TEXT;
-            }}
-            onMouseLeave={(e: MouseEvent<HTMLAnchorElement>) => {
-              e.currentTarget.style.color = "rgba(176,162,132,0.75)";
-            }}
-          >
-            {signature.name}
-          </a>
-        </span>
-      ) : null}
     </div>
   );
 }

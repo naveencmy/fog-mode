@@ -30,6 +30,9 @@ _MANAGED_ENV_KEYS = (
     "TRIPS_TABLE",
     "STATIONS_TABLE",
     "SNS_TOPIC_ARN",
+    "SECRET_NAME",
+    "USE_LOCALSTACK",
+    "LOCALSTACK_ENDPOINT",
 )
 _WRAPPER_SENTINEL = object()
 
@@ -41,6 +44,9 @@ SIMULATION_STAGES: tuple[dict[str, Any], ...] = (
             "tripId": "TRIP-101",
             "recentSpeedsKmh": [62, 58, 55],
             "estimatedArrival": "02:10",
+            "inFogCorridor": True,
+            "currentHourIst": 2,
+            "isSimulated": True,
         },
     },
     {
@@ -50,6 +56,9 @@ SIMULATION_STAGES: tuple[dict[str, Any], ...] = (
             "tripId": "TRIP-101",
             "recentSpeedsKmh": [40, 32, 27],
             "estimatedArrival": "02:14",
+            "inFogCorridor": True,
+            "currentHourIst": 2,
+            "isSimulated": True,
         },
     },
     {
@@ -59,6 +68,9 @@ SIMULATION_STAGES: tuple[dict[str, Any], ...] = (
             "tripId": "TRIP-101",
             "recentSpeedsKmh": [26, 20, 16],
             "estimatedArrival": "02:26",
+            "inFogCorridor": True,
+            "currentHourIst": 2,
+            "isSimulated": True,
         },
     },
 )
@@ -136,6 +148,11 @@ def run_simulation(pause_seconds: float = DEFAULT_PAUSE_SECONDS) -> list[dict[st
         region_name = _resolve_env_str("AWS_REGION", DEFAULT_REGION)
         trips_table_name = _resolve_env_str("TRIPS_TABLE", DEFAULT_TRIPS_TABLE)
         stations_table_name = _resolve_env_str("STATIONS_TABLE", DEFAULT_STATIONS_TABLE)
+        secret_name = _resolve_env_str(
+            "SECRET_NAME", bootstrap_local.DEFAULT_SECRET_NAME
+        )
+        localstack_endpoint = _resolve_env_str("LOCALSTACK_ENDPOINT", endpoint_url)
+        use_localstack = _resolve_env_str("USE_LOCALSTACK", "1")
 
         dynamodb, sns = bootstrap_local.create_clients(endpoint_url, region_name)
 
@@ -153,6 +170,9 @@ def run_simulation(pause_seconds: float = DEFAULT_PAUSE_SECONDS) -> list[dict[st
             "TRIPS_TABLE": trips_table_name,
             "STATIONS_TABLE": stations_table_name,
             "SNS_TOPIC_ARN": sns_topic_arn,
+            "SECRET_NAME": secret_name,
+            "USE_LOCALSTACK": use_localstack,
+            "LOCALSTACK_ENDPOINT": localstack_endpoint,
         }
         for key, value in desired_env.items():
             if not os.environ.get(key, "").strip():

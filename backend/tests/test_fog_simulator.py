@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -17,7 +18,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from lambdas.risk_engine import handler  # noqa: E402
+from lambdas.risk_engine import handler, secrets_client  # noqa: E402
 from scripts import bootstrap_local, fog_simulator  # noqa: E402
 
 SIMULATOR_PATH = ROOT_DIR / "scripts" / "fog_simulator.py"
@@ -84,20 +85,42 @@ class _FakeSNSClient:
         return {"MessageId": msg_id}
 
 
+class _FakeSecretsManagerClient:
+    def get_secret_value(self, *, SecretId: str) -> dict[str, str]:
+        return {
+            "SecretString": json.dumps(
+                {
+                    "RAIL_API_KEY": "",
+                    "RAIL_API_URL": "",
+                    "USE_LIVE_RAIL_API": False,
+                    "OPEN_METEO_API_KEY": "",
+                    "EXTERNAL_WEATHER_ENDPOINT": "https://api.open-meteo.com/v1/forecast",
+                    "ENABLE_LIVE_WEATHER": False,
+                    "LOCALSTACK_ENDPOINT": "http://localhost:4566",
+                    "LOCALSTACK_AUTH_TOKEN": "",
+                }
+            )
+        }
+
+
 def _patch_boto3_fakes(
     monkeypatch: pytest.MonkeyPatch,
     *,
     trips_table: str = "TripsTable",
     stations_table: str = "StationsTable",
 ) -> tuple[_FakeDynamoDBResource, _FakeSNSClient, Any]:
+    secrets_client.clear_cache()
     fake_ddb = _FakeDynamoDBResource(trips_table=trips_table, stations_table=stations_table)
     fake_sns = _FakeSNSClient()
+    fake_sm = _FakeSecretsManagerClient()
 
     def fake_resource(service_name: str, **kwargs: Any) -> Any:
         assert service_name == "dynamodb"
         return fake_ddb
 
     def fake_client(service_name: str, **kwargs: Any) -> Any:
+        if service_name == "secretsmanager":
+            return fake_sm
         assert service_name == "sns"
 
         class _ClientProxy:
@@ -273,6 +296,9 @@ def test_fog_simulator_main_returns_zero_and_restores_env_on_failure(
     _, fake_sns, fake_client_fn = _patch_boto3_fakes(monkeypatch)
     monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
     monkeypatch.delenv("SNS_TOPIC_ARN", raising=False)
+    monkeypatch.delenv("SECRET_NAME", raising=False)
+    monkeypatch.delenv("USE_LOCALSTACK", raising=False)
+    monkeypatch.delenv("LOCALSTACK_ENDPOINT", raising=False)
     monkeypatch.setattr(time, "sleep", lambda _secs: None)
 
     exit_code = fog_simulator.main()
@@ -280,6 +306,9 @@ def test_fog_simulator_main_returns_zero_and_restores_env_on_failure(
     assert exit_code == 0
     assert "AWS_ENDPOINT_URL" not in os.environ
     assert "SNS_TOPIC_ARN" not in os.environ
+    assert "SECRET_NAME" not in os.environ
+    assert "USE_LOCALSTACK" not in os.environ
+    assert "LOCALSTACK_ENDPOINT" not in os.environ
     assert boto3.client is fake_client_fn
     assert len(fake_sns.published) == 2
     assert "CRITICAL" in out
@@ -297,6 +326,9 @@ def test_fog_simulator_main_returns_zero_and_restores_env_on_failure(
     assert boto3.client is fake_client_fn
     assert "AWS_ENDPOINT_URL" not in os.environ
     assert "SNS_TOPIC_ARN" not in os.environ
+    assert "SECRET_NAME" not in os.environ
+    assert "USE_LOCALSTACK" not in os.environ
+    assert "LOCALSTACK_ENDPOINT" not in os.environ
 
 
 @pytest.mark.skipif(

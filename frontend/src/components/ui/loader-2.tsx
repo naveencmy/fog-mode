@@ -37,7 +37,7 @@ export function Component({
           <span
             aria-hidden="true"
             className={cn(
-              "inline-flex items-center justify-center rounded-[8px] border border-accent/50 bg-secondary text-primary",
+              "inline-flex items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-mist)] text-[var(--action)]",
               isSmall ? "h-5 w-5 rounded-[6px]" : "h-9 w-9",
             )}
           >
@@ -75,16 +75,16 @@ export function Component({
       {!isSmall && showTrain ? (
         <span
           aria-hidden="true"
-          className="block h-1.5 w-44 max-w-full rounded-full border border-border bg-background"
+          className="block h-1.5 w-44 max-w-full rounded-full border border-[var(--border)] bg-[var(--surface-subtle)]"
           style={{
             backgroundImage:
-              "repeating-linear-gradient(90deg, transparent, transparent 10px, rgba(195,74,49,0.5) 10px, rgba(195,74,49,0.5) 12px)",
+              "repeating-linear-gradient(90deg, transparent, transparent 10px, var(--accent) 10px, var(--accent) 12px)",
           }}
         />
       ) : null}
 
       {label ? (
-        <span className="font-mono text-xs font-medium tracking-wide text-muted-foreground">{label}</span>
+        <span className="text-xs font-medium text-[var(--text-muted)]">{label}</span>
       ) : null}
     </span>
   );

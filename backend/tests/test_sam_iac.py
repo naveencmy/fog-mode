@@ -456,6 +456,12 @@ def test_template_parses_and_has_required_header_and_no_local_endpoints() -> Non
     assert template.get("Transform") == "AWS::Serverless-2016-10-31"
     assert isinstance(template.get("Resources"), dict) and template["Resources"]
     assert isinstance(template.get("Outputs"), dict) and template["Outputs"]
+    parameters = template.get("Parameters", {})
+    assert "UseLiveRailApi" not in parameters
+    assert "RailApiUrl" not in parameters
+    assert "RailApiKey" not in parameters
+    assert parameters["SecretName"]["Type"] == "String"
+    assert parameters["SecretName"]["Default"] == "fog-mode/prod/credentials"
 
 
 def test_dynamodb_tables_and_sns_topic_resources() -> None:
@@ -494,8 +500,8 @@ def test_explicit_http_api_cors_matches_lambda_headers() -> None:
     assert cors.get("AllowOrigins") == ["*"]
     assert set(cors.get("AllowHeaders", [])) == {"Content-Type", "Authorization"}
     assert len(cors.get("AllowHeaders", [])) == 2
-    assert set(cors.get("AllowMethods", [])) == {"OPTIONS", "POST"}
-    assert len(cors.get("AllowMethods", [])) == 2
+    assert set(cors.get("AllowMethods", [])) == {"OPTIONS", "GET", "POST"}
+    assert len(cors.get("AllowMethods", [])) == 3
 
     # Cross-check against handler.CORS_HEADERS contract
     assert handler.CORS_HEADERS["Access-Control-Allow-Origin"] in cors["AllowOrigins"]
@@ -519,6 +525,8 @@ def test_risk_engine_function_properties_policies_and_environment() -> None:
     assert code_dir.is_dir()
     assert (code_dir / "handler.py").is_file()
     assert (code_dir / "engine.py").is_file()
+    assert (code_dir / "live_data.py").is_file()
+    assert (code_dir / "secrets_client.py").is_file()
     assert (code_dir / "requirements.txt").is_file()
     assert callable(handler.lambda_handler)
 
@@ -536,15 +544,36 @@ def test_risk_engine_function_properties_policies_and_environment() -> None:
             "TopicName": {"Fn::GetAtt": ["FogAlertsTopic", "TopicName"]}
         }
     } in policies
+    assert {
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Action": ["secretsmanager:GetSecretValue"],
+                "Resource": {
+                    "Fn::Sub": "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fog-mode/*"
+                },
+            }
+        ]
+    } in policies
 
     env_vars = props.get("Environment", {}).get("Variables", {})
     assert isinstance(env_vars, dict)
     assert "AWS_REGION" not in env_vars
     assert "AWS_ENDPOINT_URL" not in env_vars
-    assert set(env_vars.keys()) == {"TRIPS_TABLE", "STATIONS_TABLE", "SNS_TOPIC_ARN"}
+    assert "RAIL_API_KEY" not in env_vars
+    assert "RAIL_API_URL" not in env_vars
+    assert "USE_LIVE_RAIL_API" not in env_vars
+    assert "ENABLE_LIVE_WEATHER" not in env_vars
+    assert set(env_vars.keys()) == {
+        "TRIPS_TABLE",
+        "STATIONS_TABLE",
+        "SNS_TOPIC_ARN",
+        "SECRET_NAME",
+    }
     assert env_vars["TRIPS_TABLE"] == {"Ref": "TripsTable"}
     assert env_vars["STATIONS_TABLE"] == {"Ref": "StationsTable"}
     assert env_vars["SNS_TOPIC_ARN"] == {"Ref": "FogAlertsTopic"}
+    assert env_vars["SECRET_NAME"] == {"Ref": "SecretName"}
 
     # Verify handler.get_config() consumes these exact env vars cleanly in ap-south-1
     resolved_cfg = handler.get_config(
@@ -553,6 +582,7 @@ def test_risk_engine_function_properties_policies_and_environment() -> None:
             "TRIPS_TABLE": "fog-mode-TripsTable-XYZ",
             "STATIONS_TABLE": "fog-mode-StationsTable-XYZ",
             "SNS_TOPIC_ARN": "arn:aws:sns:ap-south-1:123456789012:FogAlertsTopic",
+            "SECRET_NAME": "fog-mode/prod/credentials",
         }
     )
     assert resolved_cfg["endpoint_url"] is None
@@ -560,6 +590,7 @@ def test_risk_engine_function_properties_policies_and_environment() -> None:
     assert resolved_cfg["trips_table"] == "fog-mode-TripsTable-XYZ"
     assert resolved_cfg["stations_table"] == "fog-mode-StationsTable-XYZ"
     assert resolved_cfg["sns_topic_arn"] == "arn:aws:sns:ap-south-1:123456789012:FogAlertsTopic"
+    assert resolved_cfg["secret_name"] == "fog-mode/prod/credentials"
 
 
 def test_risk_engine_function_events_match_handler_contract() -> None:
@@ -569,11 +600,14 @@ def test_risk_engine_function_events_match_handler_contract() -> None:
     assert isinstance(events, dict)
 
     http_events = [e for e in events.values() if isinstance(e, dict) and e.get("Type") == "HttpApi"]
-    assert len(http_events) == 1
-    http_props = http_events[0].get("Properties", {})
-    assert http_props.get("ApiId") == {"Ref": http_api_id}
-    assert http_props.get("Path") == "/evaluate-trip"
-    assert http_props.get("Method") == "POST"
+    assert len(http_events) == 3
+    by_path = {e.get("Properties", {}).get("Path"): e.get("Properties", {}) for e in http_events}
+    assert set(by_path.keys()) == {"/evaluate-trip", "/trips", "/stations"}
+    for http_props in by_path.values():
+        assert http_props.get("ApiId") == {"Ref": http_api_id}
+    assert by_path["/evaluate-trip"].get("Method") == "POST"
+    assert by_path["/trips"].get("Method") == "GET"
+    assert by_path["/stations"].get("Method") == "GET"
 
     sched_events = [e for e in events.values() if isinstance(e, dict) and e.get("Type") == "Schedule"]
     assert len(sched_events) == 1

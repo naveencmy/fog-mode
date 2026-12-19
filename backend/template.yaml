@@ -2,6 +2,12 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Fog Mode serverless train connection risk engine (ap-south-1)
 
+Parameters:
+  SecretName:
+    Type: String
+    Default: fog-mode/prod/credentials
+    Description: AWS Secrets Manager secret name for Fog Mode service credentials
+
 Resources:
   TripsTable:
     Type: AWS::DynamoDB::Table
@@ -39,6 +45,7 @@ Resources:
           - Authorization
         AllowMethods:
           - OPTIONS
+          - GET
           - POST
 
   RiskEngineFunction:
@@ -56,11 +63,17 @@ Resources:
             TableName: !Ref StationsTable
         - SNSPublishMessagePolicy:
             TopicName: !GetAtt FogAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fog-mode/*"
       Environment:
         Variables:
           TRIPS_TABLE: !Ref TripsTable
           STATIONS_TABLE: !Ref StationsTable
           SNS_TOPIC_ARN: !Ref FogAlertsTopic
+          SECRET_NAME: !Ref SecretName
       Events:
         EvaluateTripApi:
           Type: HttpApi
@@ -68,6 +81,18 @@ Resources:
             ApiId: !Ref FogModeHttpApi
             Path: /evaluate-trip
             Method: POST
+        GetTripsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /trips
+            Method: GET
+        GetStationsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /stations
+            Method: GET
         ScheduledFogSweep:
           Type: Schedule
           Properties:

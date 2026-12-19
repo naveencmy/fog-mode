@@ -15,7 +15,7 @@ export const SheetOverlay = forwardRef<
   return (
     <DialogPrimitive.Overlay
       ref={ref}
-      className={cn("fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px]", className)}
+      className={cn("fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-[2px]", className)}
       {...props}
     />
   );
@@ -31,8 +31,8 @@ export const SheetContent = forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-md flex-col border-l-2 border-foreground/60 bg-background text-foreground",
-          "shadow-[-24px_0_60px_-16px_rgba(0,0,0,0.9)] focus:outline-none",
+          "fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-md flex-col border-l border-[var(--border)] bg-[var(--surface-mist)] text-[var(--text)]",
+          "shadow-[var(--kr-shadow-elevated)] focus:outline-none",
           className,
         )}
         {...props}
@@ -40,7 +40,7 @@ export const SheetContent = forwardRef<
         {children}
         <DialogPrimitive.Close
           aria-label="Close panel"
-          className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="absolute top-4 right-4 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
         >
           <X className="h-4 w-4" />
         </DialogPrimitive.Close>
@@ -52,7 +52,7 @@ export const SheetContent = forwardRef<
 export function SheetHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col gap-1 border-b border-border bg-secondary px-6 py-5 pr-12", className)}
+      className={cn("flex flex-col gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-6 py-5 pr-12", className)}
       {...props}
     />
   );
@@ -65,7 +65,7 @@ export const SheetTitle = forwardRef<
   return (
     <DialogPrimitive.Title
       ref={ref}
-      className={cn("font-[family-name:var(--kr-font-display)] text-lg font-semibold text-foreground", className)}
+      className={cn("font-[family-name:var(--kr-font-display)] text-lg font-semibold text-[var(--text)]", className)}
       {...props}
     />
   );
@@ -78,7 +78,7 @@ export const SheetDescription = forwardRef<
   return (
     <DialogPrimitive.Description
       ref={ref}
-      className={cn("text-xs leading-relaxed text-muted-foreground", className)}
+      className={cn("text-xs leading-relaxed text-[var(--text-muted)]", className)}
       {...props}
     />
   );

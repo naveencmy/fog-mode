@@ -5,7 +5,7 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       aria-hidden="true"
-      className={cn("kr-skeleton rounded-[10px] border border-border", className)}
+      className={cn("kr-skeleton rounded-[10px] border border-[var(--border)]", className)}
       {...props}
     />
   );

@@ -5,7 +5,13 @@ services:
     ports:
       - "4566:4566"
     environment:
-      - SERVICES=dynamodb,sns,lambda,events
-      - DEFAULT_REGION=ap-south-1
+      - SERVICES=s3,dynamodb,sns,lambda,events,cloudtrail,secretsmanager
       - DEBUG=0
+      - PERSISTENCE=1
       - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN}
+    volumes:
+      - "localstack_data:/var/lib/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+
+volumes:
+  localstack_data:

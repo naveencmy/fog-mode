@@ -14,22 +14,19 @@ export interface TrackEngineSchematicProps {
 
 const ASPECT_STYLE: Record<
   RiskStatus,
-  { color: string; label: string; glow: string }
+  { color: string; label: string }
 > = {
   SAFE: {
-    color: "#16a34a",
-    label: "CLEAR ASPECT",
-    glow: "rgba(22, 163, 74, 0.45)",
+    color: "var(--kr-safe)",
+    label: "Clear aspect",
   },
   AT_RISK: {
-    color: "#d97706",
-    label: "CAUTION ASPECT",
-    glow: "rgba(217, 119, 6, 0.45)",
+    color: "var(--kr-at-risk)",
+    label: "Caution aspect",
   },
   CRITICAL: {
-    color: "#ff6369",
-    label: "HOLD / FALLBACK",
-    glow: "rgba(255, 99, 105, 0.55)",
+    color: "var(--kr-critical)",
+    label: "Hold / fallback",
   },
 };
 
@@ -48,24 +45,29 @@ export function TrackEngineSchematic({
   return (
     <div
       className={cn(
-        "rounded-[10px] border-2 border-foreground/60 bg-secondary p-4",
+        "rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface-subtle)] p-4",
         className,
       )}
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-border pb-2.5 text-xs">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5 text-xs">
         <div className="flex items-center gap-2">
           <span
             className="h-2.5 w-2.5 rounded-full"
-            style={{ backgroundColor: aspect.color, boxShadow: `0 0 10px ${aspect.glow}` }}
+            style={{ backgroundColor: aspect.color }}
             aria-hidden="true"
           />
-          <span className="font-mono font-bold tracking-[0.16em] text-foreground uppercase">
+          <span className="font-semibold text-[var(--text)]">
             {aspect.label}
           </span>
         </div>
-        <span className="font-mono text-muted-foreground tabular-telemetry">
-          SWITCH: <strong className="text-foreground">{station}</strong>
-          {typeof fogVelocityKmh === "number" ? ` · ${fogVelocityKmh} km/h` : ""}
+        <span className="text-[var(--text-muted)]">
+          Switch:{" "}
+          <strong className="font-mono font-semibold text-[var(--text)] tabular-telemetry">
+            {station}
+          </strong>
+          {typeof fogVelocityKmh === "number" ? (
+            <span className="font-mono tabular-telemetry"> · {fogVelocityKmh} km/h</span>
+          ) : null}
         </span>
       </div>
 
@@ -77,13 +79,13 @@ export function TrackEngineSchematic({
       >
         <defs>
           <linearGradient id="kr-headlamp" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#f3ead3" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#f3ead3" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
           </linearGradient>
         </defs>
 
         {/* Main line sleeper ties (y = 84..96) */}
-        <g opacity="0.65">
+        <g opacity="0.55">
           {Array.from({ length: 30 }, (_, i) => (
             <rect
               key={i}
@@ -92,24 +94,23 @@ export function TrackEngineSchematic({
               width="6"
               height="14"
               rx="1.5"
-              fill="#3a3122"
+              fill="var(--border)"
             />
           ))}
         </g>
 
         {/* Main line rails */}
-        <line x1="12" y1="86" x2="628" y2="86" stroke="#b0a284" strokeWidth="2.5" />
-        <line x1="12" y1="93" x2="628" y2="93" stroke="#4a3f2c" strokeWidth="2.5" />
+        <line x1="12" y1="86" x2="628" y2="86" stroke="var(--text-muted)" strokeWidth="2.2" strokeOpacity="0.7" />
+        <line x1="12" y1="93" x2="628" y2="93" stroke="var(--border)" strokeWidth="2.2" />
 
         {/* Upper turnout platform rail for Train 2 (y = 62) */}
-        <line x1="418" y1="62" x2="628" y2="62" stroke="#b0a284" strokeWidth="2" opacity="0.7" />
+        <line x1="418" y1="62" x2="628" y2="62" stroke="var(--text-muted)" strokeWidth="2" strokeOpacity="0.6" />
         <path
           d="M 278 86 C 325 86, 360 62, 418 62"
           fill="none"
-          stroke={status === "CRITICAL" ? "#ff6369" : "#c34a31"}
+          stroke={status === "CRITICAL" ? "var(--kr-critical)" : "var(--accent)"}
           strokeWidth="2.2"
           strokeDasharray="6 4"
-          opacity="0.9"
         />
 
         {/* Inbound Locomotive Engine (Train 1) seated cleanly on main rail y=86 */}
@@ -129,34 +130,34 @@ export function TrackEngineSchematic({
             width="102"
             height="32"
             rx="6"
-            fill="#1e1810"
-            stroke="#f3ead3"
-            strokeWidth="1.75"
+            fill="var(--surface)"
+            stroke="var(--text)"
+            strokeWidth="1.5"
           />
           {/* Aerodynamic cab nose */}
           <path
             d="M134 48 L154 61 L154 80 L134 80 Z"
-            fill="#241e13"
-            stroke="#f3ead3"
+            fill="var(--surface-mist)"
+            stroke="var(--text)"
             strokeWidth="1.5"
           />
-          <rect x="136" y="57" width="11" height="8" rx="1.5" fill="#c34a31" fillOpacity="0.75" />
+          <rect x="136" y="57" width="11" height="8" rx="1.5" fill="var(--accent)" fillOpacity="0.85" />
           {/* Pantograph */}
-          <path d="M72 48 L84 34 L96 48 M78 34 H90" stroke="#b0a284" strokeWidth="1.5" fill="none" />
+          <path d="M72 48 L84 34 L96 48 M78 34 H90" stroke="var(--text-muted)" strokeWidth="1.5" fill="none" />
           {/* Wheels aligned on y=86 rail */}
-          <circle cx="56" cy="81" r="4.5" fill="#16120b" stroke="#b0a284" strokeWidth="2" />
-          <circle cx="80" cy="81" r="4.5" fill="#16120b" stroke="#b0a284" strokeWidth="2" />
-          <circle cx="114" cy="81" r="4.5" fill="#16120b" stroke="#b0a284" strokeWidth="2" />
-          <circle cx="138" cy="81" r="4.5" fill="#16120b" stroke="#b0a284" strokeWidth="2" />
+          <circle cx="56" cy="81" r="4.5" fill="var(--surface)" stroke="var(--text-muted)" strokeWidth="2" />
+          <circle cx="80" cy="81" r="4.5" fill="var(--surface)" stroke="var(--text-muted)" strokeWidth="2" />
+          <circle cx="114" cy="81" r="4.5" fill="var(--surface)" stroke="var(--text-muted)" strokeWidth="2" />
+          <circle cx="138" cy="81" r="4.5" fill="var(--surface)" stroke="var(--text-muted)" strokeWidth="2" />
 
           <text
             x="85"
             y="68"
             textAnchor="middle"
-            fill="#f3ead3"
+            fill="var(--text)"
             fontSize="11"
             fontWeight="700"
-            style={{ fontVariantNumeric: "tabular-nums" }}
+            style={{ fontFamily: "var(--kr-font-mono)", fontVariantNumeric: "tabular-nums" }}
           >
             T1 · {train1}
           </text>
@@ -164,18 +165,28 @@ export function TrackEngineSchematic({
 
         {/* Interchange Signal Mast */}
         <g>
-          <line x1="320" y1="22" x2="320" y2="86" stroke="#b0a284" strokeWidth="2.5" />
-          <rect x="311" y="16" width="18" height="34" rx="6" fill="#16120b" stroke="#4a3f2c" strokeWidth="1.5" />
-          <circle cx="320" cy="26" r="4" fill={status === "CRITICAL" ? "#ff6369" : "#241e13"} />
-          <circle cx="320" cy="35" r="4" fill={status === "AT_RISK" ? "#d97706" : "#241e13"} />
-          <circle cx="320" cy="44" r="4" fill={status === "SAFE" ? "#16a34a" : "#241e13"} />
+          <line x1="320" y1="22" x2="320" y2="86" stroke="var(--text-muted)" strokeWidth="2.2" />
+          <rect
+            x="311"
+            y="16"
+            width="18"
+            height="34"
+            rx="6"
+            fill="var(--surface)"
+            stroke="var(--border)"
+            strokeWidth="1.5"
+          />
+          <circle cx="320" cy="26" r="4" fill={status === "CRITICAL" ? "var(--kr-critical)" : "var(--surface-mist)"} />
+          <circle cx="320" cy="35" r="4" fill={status === "AT_RISK" ? "var(--kr-at-risk)" : "var(--surface-mist)"} />
+          <circle cx="320" cy="44" r="4" fill={status === "SAFE" ? "var(--kr-safe)" : "var(--surface-mist)"} />
           <text
             x="320"
-            y="114"
+            y="116"
             textAnchor="middle"
-            fill="#f3ead3"
+            fill="var(--text)"
             fontSize="11"
             fontWeight="700"
+            style={{ fontFamily: "var(--kr-font-sans)", fontVariantNumeric: "tabular-nums" }}
           >
             {station}
             {typeof transferMinutes === "number" ? ` (${transferMinutes}m walk)` : ""}
@@ -190,25 +201,25 @@ export function TrackEngineSchematic({
             width="136"
             height="32"
             rx="6"
-            fill="#1e1810"
-            stroke="#b0a284"
+            fill="var(--surface)"
+            stroke="var(--action)"
             strokeWidth="1.5"
           />
-          <rect x="468" y="30" width="18" height="7" rx="1.5" fill="#c34a31" fillOpacity="0.4" />
-          <rect x="492" y="30" width="18" height="7" rx="1.5" fill="#c34a31" fillOpacity="0.4" />
-          <rect x="516" y="30" width="18" height="7" rx="1.5" fill="#c34a31" fillOpacity="0.4" />
-          <circle cx="478" cy="57.5" r="4" fill="#16120b" stroke="#b0a284" strokeWidth="2" />
-          <circle cx="508" cy="57.5" r="4" fill="#16120b" stroke="#b0a284" strokeWidth="2" />
-          <circle cx="546" cy="57.5" r="4" fill="#16120b" stroke="#b0a284" strokeWidth="2" />
-          <circle cx="574" cy="57.5" r="4" fill="#16120b" stroke="#b0a284" strokeWidth="2" />
+          <rect x="468" y="30" width="18" height="7" rx="1.5" fill="var(--surface-mist)" stroke="var(--border)" strokeWidth="0.75" />
+          <rect x="492" y="30" width="18" height="7" rx="1.5" fill="var(--surface-mist)" stroke="var(--border)" strokeWidth="0.75" />
+          <rect x="516" y="30" width="18" height="7" rx="1.5" fill="var(--surface-mist)" stroke="var(--border)" strokeWidth="0.75" />
+          <circle cx="478" cy="57.5" r="4" fill="var(--surface)" stroke="var(--text-muted)" strokeWidth="2" />
+          <circle cx="508" cy="57.5" r="4" fill="var(--surface)" stroke="var(--text-muted)" strokeWidth="2" />
+          <circle cx="546" cy="57.5" r="4" fill="var(--surface)" stroke="var(--text-muted)" strokeWidth="2" />
+          <circle cx="574" cy="57.5" r="4" fill="var(--surface)" stroke="var(--text-muted)" strokeWidth="2" />
           <text
             x="526"
             y="49"
             textAnchor="middle"
-            fill="#f3ead3"
+            fill="var(--text)"
             fontSize="10.5"
             fontWeight="700"
-            style={{ fontVariantNumeric: "tabular-nums" }}
+            style={{ fontFamily: "var(--kr-font-mono)", fontVariantNumeric: "tabular-nums" }}
           >
             T2 · {train2}
           </text>

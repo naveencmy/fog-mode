@@ -1,5 +1,10 @@
+import type { ApiResponseMeta } from "@/types/api";
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 const BASE_URL_STORAGE_KEY = "kernelraise_api_base_url";
+
+export const COMMUTER_OFFLINE_MESSAGE =
+  "Live train schedules are currently unavailable. Please try again in a moment.";
 
 export class ApiConfigurationError extends Error {
   constructor(message = "Backend API base URL is not configured.") {
@@ -28,31 +33,48 @@ export class ApiTimeoutError extends Error {
 }
 
 export function getApiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    try {
+      const sessionUrl = window.sessionStorage.getItem(BASE_URL_STORAGE_KEY)?.trim();
+      if (sessionUrl) return sessionUrl.replace(/\/+$/, "");
+    } catch {
+      // Ignore sessionStorage access failures in restricted browsing contexts.
+    }
+
+    try {
+      const localUrl = window.localStorage.getItem(BASE_URL_STORAGE_KEY)?.trim();
+      if (localUrl) return localUrl.replace(/\/+$/, "");
+    } catch {
+      // Ignore localStorage access failures in restricted browsing contexts.
+    }
+  }
+
   const envUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
   if (envUrl) return envUrl.replace(/\/+$/, "");
 
-  if (typeof window !== "undefined") {
-    try {
-      const stored = window.sessionStorage.getItem(BASE_URL_STORAGE_KEY)?.trim();
-      if (stored) return stored.replace(/\/+$/, "");
-    } catch {
-      // Ignore storage access failures in restricted browsing contexts.
-    }
-  }
   return "";
 }
 
 export function setRuntimeApiBaseUrl(url: string): void {
   if (typeof window === "undefined") return;
+  const cleaned = url.trim().replace(/\/+$/, "");
+
   try {
-    const cleaned = url.trim().replace(/\/+$/, "");
     if (cleaned) {
       window.sessionStorage.setItem(BASE_URL_STORAGE_KEY, cleaned);
     } else {
       window.sessionStorage.removeItem(BASE_URL_STORAGE_KEY);
     }
   } catch {
-    // Ignore storage errors.
+    // Ignore sessionStorage errors.
+  }
+
+  if (!cleaned) {
+    try {
+      window.localStorage.removeItem(BASE_URL_STORAGE_KEY);
+    } catch {
+      // Ignore localStorage errors.
+    }
   }
 }
 
@@ -63,14 +85,21 @@ export interface RequestOptions {
   timeoutMs?: number;
 }
 
+function nowMs(): number {
+  if (typeof performance !== "undefined" && typeof performance.now === "function") {
+    return performance.now();
+  }
+  return Date.now();
+}
+
 /**
- * Centralized HTTP client with timeout enforcement, AbortSignal chaining,
- * and structured error types. Never fabricates mock success responses.
+ * Centralized HTTP client returning parsed response data alongside elapsed
+ * latency (ms) and raw request/response payloads for Ops / AWS diagnostics.
  */
-export async function apiRequest<T = unknown>(
+export async function apiRequestWithMeta<T = unknown>(
   path: string,
   options: RequestOptions = {},
-): Promise<T> {
+): Promise<ApiResponseMeta<T>> {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) {
     throw new ApiConfigurationError(
@@ -94,6 +123,8 @@ export async function apiRequest<T = unknown>(
     options.signal.addEventListener("abort", onParentAbort, { once: true });
   }
 
+  const startedAt = nowMs();
+
   try {
     const response = await fetch(url, {
       method: options.method ?? "GET",
@@ -115,13 +146,21 @@ export async function apiRequest<T = unknown>(
     }
 
     const contentType = response.headers.get("content-type") ?? "";
+    let parsed: T;
     if (!contentType.includes("application/json")) {
       const text = await response.text();
-      if (!text.trim()) return {} as T;
-      return JSON.parse(text) as T;
+      parsed = (!text.trim() ? {} : JSON.parse(text)) as T;
+    } else {
+      parsed = (await response.json()) as T;
     }
 
-    return (await response.json()) as T;
+    const latencyMs = Math.max(0, Math.round(nowMs() - startedAt));
+    return {
+      data: parsed,
+      latencyMs,
+      rawRequest: options.body ?? null,
+      rawResponse: parsed,
+    };
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       if (controller.signal.reason === "timeout") {
@@ -134,4 +173,16 @@ export async function apiRequest<T = unknown>(
     globalThis.clearTimeout(timeoutId);
     options.signal?.removeEventListener("abort", onParentAbort);
   }
+}
+
+/**
+ * Centralized HTTP client with timeout enforcement, AbortSignal chaining,
+ * and structured error types. Never fabricates mock success responses.
+ */
+export async function apiRequest<T = unknown>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const result = await apiRequestWithMeta<T>(path, options);
+  return result.data;
 }

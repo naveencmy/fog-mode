@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 export type BadgeTone = "neutral" | "accent" | "safe" | "at_risk" | "critical";
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: "bg-secondary text-muted-foreground border-border",
-  accent: "bg-accent/18 text-[#ffb8a6] border-accent/45",
-  safe: "bg-[#16A34A]/18 text-[#86efac] border-[#16A34A]/45",
-  at_risk: "bg-[#D97706]/18 text-[#fcd34d] border-[#D97706]/45",
-  critical: "bg-destructive/18 text-[#fca5a5] border-destructive/50",
+  neutral: "bg-[var(--surface-mist)] text-[var(--text)] border-[var(--border)]",
+  accent: "bg-[var(--surface-mist)] text-[var(--action)] border-[var(--accent)]/45",
+  safe: "bg-[var(--kr-safe-bg)] text-[var(--kr-safe)] border-[var(--kr-safe-border)]",
+  at_risk: "bg-[var(--kr-at-risk-bg)] text-[var(--kr-at-risk)] border-[var(--kr-at-risk-border)]",
+  critical: "bg-[var(--kr-critical-bg)] text-[var(--kr-critical)] border-[var(--kr-critical-border)]",
 };
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -19,7 +19,7 @@ export function Badge({ tone = "neutral", className, ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-wider uppercase",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold tracking-wide",
         TONE_CLASSES[tone],
         className,
       )}

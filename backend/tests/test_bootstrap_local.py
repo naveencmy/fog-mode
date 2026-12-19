@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import copy
 from decimal import Decimal
+import json
 import os
 import re
 import subprocess
@@ -109,6 +110,41 @@ class _FakeSNSClient:
             Name, f"arn:aws:sns:{self.region_name}:000000000000:{Name}"
         )
         return {"TopicArn": arn}
+
+
+class _FakeSecretsManagerClient:
+    def __init__(self) -> None:
+        self.secrets: dict[str, str] = {}
+        self.create_calls: list[str] = []
+        self.put_calls: list[str] = []
+
+    def create_secret(self, *, Name: str, SecretString: str) -> dict[str, str]:
+        if Name in self.secrets:
+            raise ClientError(
+                {
+                    "Error": {
+                        "Code": "ResourceExistsException",
+                        "Message": f"Secret {Name} already exists",
+                    }
+                },
+                "CreateSecret",
+            )
+        self.create_calls.append(Name)
+        self.secrets[Name] = SecretString
+        return {"Name": Name}
+
+    def put_secret_value(self, *, SecretId: str, SecretString: str) -> dict[str, str]:
+        self.put_calls.append(SecretId)
+        self.secrets[SecretId] = SecretString
+        return {"Name": SecretId}
+
+    def get_secret_value(self, *, SecretId: str) -> dict[str, str]:
+        if SecretId not in self.secrets:
+            raise ClientError(
+                {"Error": {"Code": "ResourceNotFoundException", "Message": "Not found"}},
+                "GetSecretValue",
+            )
+        return {"SecretString": self.secrets[SecretId]}
 
 
 @pytest.mark.parametrize(
@@ -261,16 +297,100 @@ def test_ensure_topic_creates_and_returns_arn() -> None:
     sns.create_topic.assert_called_once_with(Name="FogAlertsTopic")
 
 
+def test_create_secrets_client_and_build_dev_secret_payload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client_mock = MagicMock(return_value="sm_client")
+    monkeypatch.setattr(bootstrap_local.boto3, "client", client_mock)
+
+    sm = bootstrap_local.create_secrets_client("http://localhost:4566", "ap-south-1")
+    assert sm == "sm_client"
+    client_mock.assert_called_once_with(
+        "secretsmanager",
+        region_name="ap-south-1",
+        endpoint_url="http://localhost:4566",
+        aws_access_key_id="test",
+        aws_secret_access_key="test",
+    )
+
+    payload = bootstrap_local.build_dev_secret_payload("http://localhost:4566", {})
+    assert payload == {
+        "RAIL_API_KEY": "",
+        "RAIL_API_URL": "",
+        "USE_LIVE_RAIL_API": False,
+        "OPEN_METEO_API_KEY": "",
+        "EXTERNAL_WEATHER_ENDPOINT": "https://api.open-meteo.com/v1/forecast",
+        "ENABLE_LIVE_WEATHER": True,
+        "LOCALSTACK_ENDPOINT": "http://localhost:4566",
+        "LOCALSTACK_AUTH_TOKEN": "",
+    }
+
+
+def test_ensure_secret_create_update_and_reraises_unexpected_error() -> None:
+    fake_sm = _FakeSecretsManagerClient()
+    created = bootstrap_local.ensure_secret(
+        fake_sm, "fog-mode/dev/credentials", {"ENABLE_LIVE_WEATHER": True}
+    )
+    assert created is True
+    assert fake_sm.create_calls == ["fog-mode/dev/credentials"]
+
+    updated = bootstrap_local.ensure_secret(
+        fake_sm, "fog-mode/dev/credentials", {"ENABLE_LIVE_WEATHER": False}
+    )
+    assert updated is False
+    assert fake_sm.put_calls == ["fog-mode/dev/credentials"]
+    assert json.loads(fake_sm.secrets["fog-mode/dev/credentials"]) == {
+        "ENABLE_LIVE_WEATHER": False
+    }
+
+    bad_sm = MagicMock()
+    bad_sm.create_secret.side_effect = ClientError(
+        {"Error": {"Code": "AccessDeniedException", "Message": "Denied"}},
+        "CreateSecret",
+    )
+    with pytest.raises(ClientError) as exc_info:
+        bootstrap_local.ensure_secret(bad_sm, "fog-mode/dev/credentials", {})
+    assert exc_info.value.response["Error"]["Code"] == "AccessDeniedException"
+
+
+def test_load_localstack_auth_token_from_dotenv_only_when_unset(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dotenv_file = tmp_path / ".env"
+    dotenv_file.write_text('LOCALSTACK_AUTH_TOKEN="ls-test-placeholder"\n', encoding="utf-8")
+
+    monkeypatch.delenv("LOCALSTACK_AUTH_TOKEN", raising=False)
+    bootstrap_local._load_localstack_auth_token_from_dotenv(dotenv_file)
+    assert os.environ["LOCALSTACK_AUTH_TOKEN"] == "ls-test-placeholder"
+
+    # Existing env var is preserved
+    monkeypatch.setenv("LOCALSTACK_AUTH_TOKEN", "already-set")
+    bootstrap_local._load_localstack_auth_token_from_dotenv(dotenv_file)
+    assert os.environ["LOCALSTACK_AUTH_TOKEN"] == "already-set"
+
+
 def test_bootstrap_idempotent_rerun_overwrites_seeds_and_prints_topic_arn(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     fake_ddb = _FakeDynamoDBResource()
     fake_sns = _FakeSNSClient(region_name="ap-south-1")
+    fake_sm = _FakeSecretsManagerClient()
     monkeypatch.setattr(
         bootstrap_local,
         "create_clients",
         lambda endpoint_url, region_name: (fake_ddb, fake_sns),
+    )
+    monkeypatch.setattr(
+        bootstrap_local,
+        "create_secrets_client",
+        lambda endpoint_url, region_name: fake_sm,
+    )
+    monkeypatch.setattr(
+        bootstrap_local,
+        "_load_localstack_auth_token_from_dotenv",
+        lambda *args, **kwargs: None,
     )
 
     summary_1 = bootstrap_local.bootstrap({})
@@ -281,13 +401,36 @@ def test_bootstrap_idempotent_rerun_overwrites_seeds_and_prints_topic_arn(
         "endpoint_url": "http://localhost:4566",
         "region_name": "ap-south-1",
         "topic_arn": expected_arn,
+        "secret_name": "fog-mode/dev/credentials",
+        "secret_created": True,
         "tables_created": {"TripsTable": True, "StationsTable": True},
-        "stations_seeded": 4,
+        "stations_seeded": 9,
         "trips_seeded": 2,
     }
     assert "FogAlertsTopic" in out_1
     assert expected_arn in out_1
-    assert set(fake_ddb.store["items"]["StationsTable"].keys()) == {"NDLS", "CNB", "HWH", "MAS"}
+    assert "Secrets Manager Secret: fog-mode/dev/credentials" in out_1
+    assert json.loads(fake_sm.secrets["fog-mode/dev/credentials"]) == {
+        "RAIL_API_KEY": "",
+        "RAIL_API_URL": "",
+        "USE_LIVE_RAIL_API": False,
+        "OPEN_METEO_API_KEY": "",
+        "EXTERNAL_WEATHER_ENDPOINT": "https://api.open-meteo.com/v1/forecast",
+        "ENABLE_LIVE_WEATHER": True,
+        "LOCALSTACK_ENDPOINT": "http://localhost:4566",
+        "LOCALSTACK_AUTH_TOKEN": "",
+    }
+    assert set(fake_ddb.store["items"]["StationsTable"].keys()) == {
+        "NDLS",
+        "CNB",
+        "HWH",
+        "MAS",
+        "AGC",
+        "BRC",
+        "GZB",
+        "PRYJ",
+        "LKO",
+    }
     assert set(fake_ddb.store["items"]["TripsTable"].keys()) == {"TRIP-101", "TRIP-202"}
 
     # Mutate stored items to verify re-run overwrites back to baseline
@@ -304,14 +447,17 @@ def test_bootstrap_idempotent_rerun_overwrites_seeds_and_prints_topic_arn(
         "endpoint_url": "http://localhost:4566",
         "region_name": "ap-south-1",
         "topic_arn": expected_arn,
+        "secret_name": "fog-mode/dev/credentials",
+        "secret_created": False,
         "tables_created": {"TripsTable": False, "StationsTable": False},
-        "stations_seeded": 4,
+        "stations_seeded": 9,
         "trips_seeded": 2,
     }
     assert "FogAlertsTopic" in out_2
     assert expected_arn in out_2
+    assert "Secrets Manager Secret: fog-mode/dev/credentials" in out_2
     assert fake_ddb.store["wait_calls"] == ["TripsTable", "StationsTable"]
-    assert len(fake_ddb.store["put_calls"]) == 6
+    assert len(fake_ddb.store["put_calls"]) == 11
     assert all(kwargs == {} for _, _, kwargs in fake_ddb.store["put_calls"])
 
     # Verify baseline restoration
@@ -332,11 +478,22 @@ def test_seed_data_schema_and_evaluate_connection_safe() -> None:
     stations_by_code = {s["stationCode"]: s for s in bootstrap_local.STATION_SEEDS}
     trips_by_id = {t["tripId"]: t for t in bootstrap_local.TRIP_SEEDS}
 
-    assert len(bootstrap_local.STATION_SEEDS) == 4
-    assert set(stations_by_code.keys()) == {"NDLS", "CNB", "HWH", "MAS"}
+    assert len(bootstrap_local.STATION_SEEDS) == 9
+    assert set(stations_by_code.keys()) == {
+        "NDLS",
+        "CNB",
+        "HWH",
+        "MAS",
+        "AGC",
+        "BRC",
+        "GZB",
+        "PRYJ",
+        "LKO",
+    }
 
     for code, station in stations_by_code.items():
         assert isinstance(station.get("stationName"), str) and station["stationName"].strip()
+        assert "lat" in station and "lon" in station
         matrix = station["transferMatrix"]
         assert isinstance(matrix, dict) and len(matrix) > 0
         for pair_key, minutes in matrix.items():
@@ -344,7 +501,7 @@ def test_seed_data_schema_and_evaluate_connection_safe() -> None:
             assert isinstance(minutes, int) and not isinstance(minutes, bool) and minutes >= 0
 
         fallbacks = station["fallbacks"]
-        assert isinstance(fallbacks, list) and len(fallbacks) == 3
+        assert isinstance(fallbacks, list) and len(fallbacks) >= 3
         for fb in fallbacks:
             assert isinstance(fb["trainNo"], str) and fb["trainNo"].strip()
             assert isinstance(fb["name"], str) and fb["name"].strip()
@@ -443,8 +600,14 @@ def test_live_localstack_idempotent_bootstrap_and_engine_eval() -> None:
         assert proc.returncode == 0, proc.stderr
         assert "FogAlertsTopic" in proc.stdout
         assert "arn:aws:sns:" in proc.stdout
+        assert "Secrets Manager Secret: fog-mode/dev/credentials" in proc.stdout
 
     ddb, sns = bootstrap_local.create_clients(endpoint_url, region_name)
+    sm = bootstrap_local.create_secrets_client(endpoint_url, region_name)
+    secret_resp = sm.get_secret_value(SecretId="fog-mode/dev/credentials")
+    parsed_secret = json.loads(secret_resp["SecretString"])
+    assert parsed_secret["EXTERNAL_WEATHER_ENDPOINT"] == "https://api.open-meteo.com/v1/forecast"
+    assert parsed_secret["ENABLE_LIVE_WEATHER"] is True
     trips_table = ddb.Table("TripsTable")
     stations_table = ddb.Table("StationsTable")
 
@@ -453,8 +616,18 @@ def test_live_localstack_idempotent_bootstrap_and_engine_eval() -> None:
 
     trip_items = trips_table.scan()["Items"]
     station_items = stations_table.scan()["Items"]
-    assert {item["tripId"] for item in trip_items} == {"TRIP-101", "TRIP-202"}
-    assert {item["stationCode"] for item in station_items} == {"NDLS", "CNB", "HWH", "MAS"}
+    assert {"TRIP-101", "TRIP-202"}.issubset({item["tripId"] for item in trip_items})
+    assert {item["stationCode"] for item in station_items} == {
+        "NDLS",
+        "CNB",
+        "HWH",
+        "MAS",
+        "AGC",
+        "BRC",
+        "GZB",
+        "PRYJ",
+        "LKO",
+    }
 
     topics = sns.list_topics()["Topics"]
     assert any(t["TopicArn"].endswith(":FogAlertsTopic") for t in topics)

@@ -14,8 +14,32 @@ import boto3
 
 try:
     from .engine import evaluate_connection
+    from .live_data import (
+        ResolveJourneyError,
+        enrich_trip_with_live_data,
+        fetch_live_fog_status,
+        fetch_live_train_status,
+        resolve_journey_live,
+    )
+    from .secrets_client import (
+        SecretsManagerError,
+        get_secrets,
+        resolve_secrets_endpoint,
+    )
 except ImportError:
     from engine import evaluate_connection
+    from live_data import (
+        ResolveJourneyError,
+        enrich_trip_with_live_data,
+        fetch_live_fog_status,
+        fetch_live_train_status,
+        resolve_journey_live,
+    )
+    from secrets_client import (
+        SecretsManagerError,
+        get_secrets,
+        resolve_secrets_endpoint,
+    )
 
 __all__ = [
     "CORS_HEADERS",
@@ -35,7 +59,7 @@ CORS_HEADERS: dict[str, str] = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
-    "Access-Control-Allow-Methods": "OPTIONS,POST",
+    "Access-Control-Allow-Methods": "OPTIONS,GET,POST",
 }
 
 _TRIP_IDENTITY_KEYS = ("train1No", "train2No", "stationCode")
@@ -48,15 +72,37 @@ def _clean_env(env: Mapping[str, str], key: str, default: str | None = None) -> 
     return default
 
 
+def _secrets_source_label() -> str:
+    return (
+        "localstack-secrets-manager"
+        if resolve_secrets_endpoint()
+        else "aws-secrets-manager"
+    )
+
+
 def get_config(env: Mapping[str, str] | None = None) -> dict[str, str | None]:
     if env is None:
         env = os.environ
+    aws_endpoint = _clean_env(env, "AWS_ENDPOINT_URL", None)
+    localstack_endpoint = _clean_env(env, "LOCALSTACK_ENDPOINT", None)
+    use_localstack = (_clean_env(env, "USE_LOCALSTACK", "") or "").lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+    endpoint_url = (
+        aws_endpoint
+        or localstack_endpoint
+        or ("http://localhost:4566" if use_localstack else None)
+    )
     return {
-        "endpoint_url": _clean_env(env, "AWS_ENDPOINT_URL", None),
+        "endpoint_url": endpoint_url,
         "region_name": _clean_env(env, "AWS_REGION", "ap-south-1"),
         "trips_table": _clean_env(env, "TRIPS_TABLE", "TripsTable"),
         "stations_table": _clean_env(env, "STATIONS_TABLE", "StationsTable"),
         "sns_topic_arn": _clean_env(env, "SNS_TOPIC_ARN", None),
+        "secret_name": _clean_env(env, "SECRET_NAME", None),
     }
 
 
@@ -170,11 +216,11 @@ def evaluate_and_publish_alert(
     previous_status: str | None,
     force_alert: bool = False,
     station_data: dict[str, Any] | None = None,
-) -> bool:
+) -> tuple[bool, str | None]:
     if not should_publish_alert(
         previous_status, result["status"], force_alert=force_alert
     ):
-        return False
+        return False, None
 
     topic_arn = sns_topic_arn.strip() if isinstance(sns_topic_arn, str) else ""
     if not topic_arn:
@@ -182,7 +228,7 @@ def evaluate_and_publish_alert(
             "SNS_TOPIC_ARN is not configured; skipping alert publish for trip %s",
             result.get("tripId") or trip.get("tripId"),
         )
-        return False
+        return False, None
 
     status = result["status"]
     trip_id = result.get("tripId") or trip.get("tripId", "")
@@ -190,12 +236,13 @@ def evaluate_and_publish_alert(
     message = format_alert_message(trip, result, station_data=station_data)
     subject = f"Fog-Mode {status}: {trip_id} ({station_code})"[:100]
 
-    sns_client.publish(
+    pub_resp = sns_client.publish(
         TopicArn=topic_arn,
         Subject=subject,
         Message=message,
     )
-    return True
+    msg_id = pub_resp.get("MessageId") if isinstance(pub_resp, dict) else None
+    return True, str(msg_id) if msg_id else None
 
 
 def _http_response(status_code: int, payload: Any) -> dict[str, Any]:
@@ -316,6 +363,19 @@ def _persist_trip(
     trips_table.put_item(Item=to_dynamodb(persisted_trip))
 
 
+def _scan_all_items(table: Any) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    scan_kwargs: dict[str, Any] = {}
+    while True:
+        response = table.scan(**scan_kwargs)
+        items.extend(response.get("Items", []))
+        last_evaluated_key = response.get("LastEvaluatedKey")
+        if not last_evaluated_key:
+            break
+        scan_kwargs["ExclusiveStartKey"] = last_evaluated_key
+    return [from_dynamodb(item) for item in items]
+
+
 def _handle_api_gateway(
     event: dict[str, Any], config: dict[str, str | None]
 ) -> dict[str, Any]:
@@ -326,16 +386,158 @@ def _handle_api_gateway(
 
         if method == "OPTIONS":
             return _http_response(200, "")
-        if method is not None and method != "POST":
-            return _http_response(405, {"error": "Method not allowed; expected POST"})
 
-        if path is not None and not path.rstrip("/").endswith("/evaluate-trip"):
+        normalized_path = path.rstrip("/") if path is not None else None
+
+        if method == "GET":
+            if normalized_path is not None and normalized_path.endswith("/evaluate-trip"):
+                return _http_response(405, {"error": "Method not allowed; expected POST"})
+
+            is_trips_route = normalized_path is not None and normalized_path.endswith("/trips")
+            is_stations_route = normalized_path is not None and normalized_path.endswith("/stations")
+            is_live_train_route = normalized_path is not None and normalized_path.endswith("/live-train")
+            if not is_trips_route and not is_stations_route and not is_live_train_route:
+                return _http_response(404, {"error": "Route not found"})
+
+            region_name = config["region_name"] or "ap-south-1"
+            trips_table_name = config["trips_table"] or "TripsTable"
+            stations_table_name = config["stations_table"] or "StationsTable"
+            secrets = get_secrets(config["secret_name"])
+            secrets_source = _secrets_source_label()
+            dynamodb, _ = create_clients(config["endpoint_url"], region_name)
+
+            if is_live_train_route:
+                query_params = event.get("queryStringParameters") or {}
+                train_no = str(query_params.get("trainNo") or "").strip() if isinstance(query_params, dict) else ""
+                if not train_no:
+                    return _http_response(400, {"error": "Missing required query parameter: trainNo"})
+
+                rail_status = fetch_live_train_status(train_no, secrets=secrets)
+                weather_status: dict[str, Any] | None = None
+                current_station = rail_status.get("currentStation")
+                if isinstance(current_station, str) and current_station.strip():
+                    stations = _scan_all_items(dynamodb.Table(stations_table_name))
+                    needle = current_station.strip().lower()
+                    matched_station = next(
+                        (
+                            s
+                            for s in stations
+                            if str(s.get("stationCode", "")).lower() == needle
+                            or needle in str(s.get("name", "")).lower()
+                        ),
+                        None,
+                    )
+                    if matched_station and matched_station.get("lat") is not None and matched_station.get("lon") is not None:
+                        weather_status = fetch_live_fog_status(
+                            float(matched_station["lat"]),
+                            float(matched_station["lon"]),
+                            secrets=secrets,
+                        )
+
+                return _http_response(
+                    200,
+                    {
+                        "trainNo": train_no,
+                        "rail": rail_status,
+                        "weather": weather_status,
+                        "secretsLoaded": True,
+                        "secretsSource": secrets_source,
+                    },
+                )
+
+            if is_trips_route:
+                raw_trips = _scan_all_items(dynamodb.Table(trips_table_name))
+                active_trips = [t for t in raw_trips if not _is_inactive_trip(t)]
+                return _http_response(
+                    200,
+                    {
+                        "trips": active_trips,
+                        "secretsLoaded": True,
+                        "secretsSource": secrets_source,
+                    },
+                )
+
+            stations = _scan_all_items(dynamodb.Table(stations_table_name))
+            return _http_response(
+                200,
+                {
+                    "stations": stations,
+                    "secretsLoaded": True,
+                    "secretsSource": secrets_source,
+                },
+            )
+
+        if method is not None and method != "POST":
+            return _http_response(405, {"error": "Method not allowed; expected GET or POST"})
+
+        is_resolve_journey = normalized_path is not None and normalized_path.endswith("/resolve-journey")
+        if normalized_path is not None and not normalized_path.endswith("/evaluate-trip") and not is_resolve_journey:
             return _http_response(404, {"error": "Route not found"})
 
         payload, err_resp = _parse_api_body(event)
         if err_resp is not None or payload is None:
             assert err_resp is not None
             return err_resp
+
+        if is_resolve_journey:
+            train1_q = str(payload.get("train1Query") or payload.get("train1No") or "").strip()
+            train2_q = str(payload.get("train2Query") or payload.get("train2No") or "").strip()
+            journey_date = str(payload.get("journeyDate") or "").strip() or datetime.now(timezone.utc).date().isoformat()
+            mobility = str(payload.get("mobility") or "standard").strip() or "standard"
+            if not train1_q or not train2_q:
+                return _http_response(
+                    400,
+                    {
+                        "errorCode": "TRAIN_NOT_FOUND",
+                        "message": "Please enter both an inbound train and a connecting train to resolve your transfer.",
+                    },
+                )
+            if train1_q.lower() == train2_q.lower():
+                return _http_response(
+                    400,
+                    {
+                        "errorCode": "SAME_TRAIN_SELECTED",
+                        "message": "Inbound and connecting trains must be different. Please choose two separate train numbers to resolve your transfer.",
+                    },
+                )
+            region_name = config["region_name"] or "ap-south-1"
+            stations_table_name = config["stations_table"] or "StationsTable"
+            secrets = get_secrets(config["secret_name"])
+            secrets_source = _secrets_source_label()
+            dynamodb, _ = create_clients(config["endpoint_url"], region_name)
+            stations_list = _scan_all_items(dynamodb.Table(stations_table_name))
+            stations_by_code = {
+                str(s["stationCode"]).upper(): from_dynamodb(s)
+                for s in stations_list
+                if isinstance(s, dict) and s.get("stationCode")
+            }
+            try:
+                resolved = resolve_journey_live(
+                    train1_q,
+                    train2_q,
+                    journey_date,
+                    mobility,
+                    stations_by_code,
+                    secrets=secrets,
+                )
+            except ResolveJourneyError as exc:
+                return _http_response(
+                    exc.status_code,
+                    {
+                        "errorCode": exc.error_code,
+                        "message": exc.message,
+                        "secretsLoaded": True,
+                        "secretsSource": secrets_source,
+                    },
+                )
+            return _http_response(
+                200,
+                {
+                    **resolved,
+                    "secretsLoaded": True,
+                    "secretsSource": secrets_source,
+                },
+            )
 
         if "forceAlert" in payload and not isinstance(payload["forceAlert"], bool):
             return _http_response(400, {"error": "forceAlert must be a boolean"})
@@ -349,12 +551,18 @@ def _handle_api_gateway(
         trips_table_name = config["trips_table"] or "TripsTable"
         stations_table_name = config["stations_table"] or "StationsTable"
 
+        secrets = get_secrets(config["secret_name"])
+        secrets_source = _secrets_source_label()
         dynamodb, sns_client = create_clients(config["endpoint_url"], region_name)
         trips_table = dynamodb.Table(trips_table_name)
         stations_table = dynamodb.Table(stations_table_name)
 
         existing = trips_table.get_item(Key={"tripId": trip_id}).get("Item")
-        overrides = {k: v for k, v in payload.items() if k != "forceAlert"}
+        overrides = {
+            k: v
+            for k, v in payload.items()
+            if k not in {"forceAlert", "source", "isSimulated"}
+        }
 
         if existing is not None:
             stored_trip = from_dynamodb(existing)
@@ -381,12 +589,40 @@ def _handle_api_gateway(
             )
         station_data = from_dynamodb(station_item)
 
+        source_val = payload.get("source")
+        is_sim_override = (
+            isinstance(source_val, str) and ("sim" in source_val.lower() or source_val.lower() == "demo")
+        ) or payload.get("isSimulated") is True
+        explicit_overrides = set(overrides.keys())
+        if is_sim_override:
+            explicit_overrides |= {"inFogCorridor", "recentSpeedsKmh", "estimatedArrival", "fromPlatform"}
+        else:
+            explicit_overrides.difference_update(
+                {"inFogCorridor", "recentSpeedsKmh", "estimatedArrival", "fromPlatform"}
+            )
+
+        overrides.pop("userLocation", None)
+        trip_to_eval.pop("userLocation", None)
+
+        trip_to_eval, telemetry_meta = enrich_trip_with_live_data(
+            trip_to_eval,
+            station_data,
+            explicit_overrides=explicit_overrides,
+            secrets=secrets,
+            stations_by_code={station_code: station_data},
+        )
+        telemetry_meta = {
+            **telemetry_meta,
+            "secretsLoaded": True,
+            "secretsSource": secrets_source,
+        }
+
         try:
             result = evaluate_connection(trip_to_eval, station_data)
         except (KeyError, TypeError, ValueError) as exc:
             return _http_response(400, {"error": str(exc)})
 
-        alert_sent = evaluate_and_publish_alert(
+        alert_sent, sns_message_id = evaluate_and_publish_alert(
             sns_client,
             config["sns_topic_arn"],
             trip_to_eval,
@@ -399,11 +635,18 @@ def _handle_api_gateway(
         updated_at = datetime.now(timezone.utc).isoformat()
         _persist_trip(trips_table, trip_to_eval, result, updated_at)
 
-        response_body = {
+        response_body: dict[str, Any] = {
             **result,
             "updatedAt": updated_at,
             "alertSent": alert_sent,
+            "telemetry": telemetry_meta,
         }
+        if isinstance(trip_to_eval.get("train1Route"), list):
+            response_body["train1Route"] = trip_to_eval["train1Route"]
+        if isinstance(trip_to_eval.get("train2Route"), list):
+            response_body["train2Route"] = trip_to_eval["train2Route"]
+        if sns_message_id:
+            response_body["snsMessageId"] = sns_message_id
         return _http_response(200, response_body)
     except Exception as exc:
         logger.exception("Unhandled error handling API Gateway event")
@@ -422,6 +665,14 @@ def _is_inactive_trip(item: dict[str, Any]) -> bool:
 def _handle_scheduled_event(
     event: dict[str, Any], config: dict[str, str | None]
 ) -> dict[str, Any]:
+    try:
+        secrets = get_secrets(config["secret_name"])
+    except SecretsManagerError as exc:
+        logger.error(
+            "Failed to load Secrets Manager credentials for scheduled scan: %s", exc
+        )
+        raise
+
     region_name = config["region_name"] or "ap-south-1"
     trips_table_name = config["trips_table"] or "TripsTable"
     stations_table_name = config["stations_table"] or "StationsTable"
@@ -475,8 +726,11 @@ def _handle_scheduled_event(
             if station_data is None:
                 raise ValueError(f"Station '{station_code}' not found")
 
+            trip, telemetry_meta = enrich_trip_with_live_data(
+                trip, station_data, secrets=secrets
+            )
             result = evaluate_connection(trip, station_data)
-            alert_sent = evaluate_and_publish_alert(
+            alert_sent, sns_message_id = evaluate_and_publish_alert(
                 sns_client,
                 config["sns_topic_arn"],
                 trip,
@@ -492,15 +746,23 @@ def _handle_scheduled_event(
             if alert_sent:
                 alerts_sent_count += 1
 
-            results.append(
-                from_dynamodb(
-                    {
-                        **result,
-                        "updatedAt": updated_at,
-                        "alertSent": alert_sent,
-                    }
-                )
+            item_result: dict[str, Any] = {
+                **result,
+                "updatedAt": updated_at,
+                "alertSent": alert_sent,
+                "telemetry": telemetry_meta,
+            }
+            if sns_message_id:
+                item_result["snsMessageId"] = sns_message_id
+
+            results.append(from_dynamodb(item_result))
+        except SecretsManagerError as exc:
+            logger.error(
+                "Secrets Manager error during scheduled scan for trip %s: %s",
+                trip_id,
+                exc,
             )
+            raise
         except Exception as exc:
             logger.exception(
                 "Error evaluating trip %s in scheduled scan", trip_id

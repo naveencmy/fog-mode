@@ -1,5 +1,4 @@
 import {
-  Activity,
   ArrowRight,
   CloudFog,
   Compass,
@@ -8,296 +7,362 @@ import {
   ShieldCheck,
   TrainFront,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { RailHeroIllustration } from "@/components/overview/RailHeroIllustration";
-import { TrackEngineSchematic } from "@/components/railway/TrackEngineSchematic";
+import { IsometricSwitchStrip } from "@/components/IsometricSwitchStrip";
+import { MiniIsometricShuttle } from "@/components/MiniIsometricShuttle";
 import { TrainSpeedometer } from "@/components/railway/TrainSpeedometer";
 import { Badge } from "@/components/ui/badge";
 import { BorderBeamSearch } from "@/components/ui/border-beam-search";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChapterScrubber, type ScrubberItem } from "@/components/ui/chapter-scrubber";
-import MetroHero from "@/components/ui/scroll-locked-video-hero";
 import { TrainDepartureBoard, type DepartureRow } from "@/components/ui/train-departure-board";
-import { INTERCHANGE_STATIONS, TRAIN_1_OPTIONS } from "@/data/railwayReference";
-import type { RiskStatus } from "@/types/api";
+import { COMMUTER_OFFLINE_MESSAGE } from "@/api/client";
+import { useAppMode } from "@/context/AppModeContext";
+import type { BackendStationSummary, BackendTripSummary } from "@/api/kernelraise";
 
 export interface OverviewScreenProps {
   onGoToJourney: () => void;
   onGoToRadar: () => void;
   onOpenDemoControl: () => void;
+  trips?: BackendTripSummary[];
+  stations?: BackendStationSummary[];
+  hasApiBaseUrl?: boolean;
+  isLoadingCatalog?: boolean;
+  catalogError?: string | null;
+  onOpenConnectionSettings?: () => void;
+  onSelectTrip?: (trip: BackendTripSummary) => void;
 }
 
-const PREVIEW_MODES: Array<{
-  id: string;
-  label: string;
-  velocity: number;
-  status: RiskStatus;
-  transferMin: number;
-}> = [
-  { id: "clear", label: "Clear Corridor (96 km/h)", velocity: 96, status: "SAFE", transferMin: 12 },
-  { id: "fog", label: "Fog Slowdown (44 km/h)", velocity: 44, status: "AT_RISK", transferMin: 16 },
-  { id: "critical", label: "Dense Fog Hold (26 km/h)", velocity: 26, status: "CRITICAL", transferMin: 18 },
-];
+function mapTripsToDepartureRows(
+  trips: BackendTripSummary[],
+  stations: BackendStationSummary[],
+): DepartureRow[] {
+  return trips.map((trip) => {
+    const speeds = trip.recentSpeedsKmh ?? [];
+    const avgSpeed =
+      speeds.length > 0
+        ? Math.round(speeds.reduce((sum, s) => sum + s, 0) / speeds.length)
+        : 0;
+    const station = stations.find((s) => s.stationCode === trip.stationCode);
+    const trainName = `Train ${trip.train1No}`;
+    const statusMap: Record<string, DepartureRow["status"]> = {
+      SAFE: "ON TIME",
+      AT_RISK: "DELAYED",
+      CRITICAL: "DELAYED",
+    };
 
-const PREVIEW_DEPARTURE_ROWS: DepartureRow[] = [
-  { time: "06:00", destination: "22436 Vande Bharat", gate: "PF 1", status: "ON TIME" },
-  { time: "08:05", destination: "12002 Shatabdi Exp", gate: "PF 2", status: "DELAYED" },
-  { time: "08:30", destination: "12452 Shram Shakti", gate: "PF 6", status: "BOARDING" },
-  { time: "09:15", destination: "22416 Fallback Rail", gate: "PF 7", status: "ON TIME" },
-];
-
-const SCRUBBER_CHECKPOINTS: ScrubberItem[] = [
-  {
-    id: "origin",
-    time: "06:00",
-    title: "Inbound Locomotive Dispatched",
-    detail:
-      "Train 12002 departs terminal under clear signaling; Kernelraise baselines scheduled arrival and raw transfer window.",
-    badge: "96 km/h · SAFE",
-    status: "SAFE",
-  },
-  {
-    id: "fog-belt",
-    time: "07:15",
-    title: "Yamuna / Gangetic Fog Zone Entry",
-    detail:
-      "Cab speed drops to 44 km/h inside dense winter fog. Backend recalculates delay penalty against platform walk requirements.",
-    badge: "44 km/h · AT RISK",
-    status: "AT_RISK",
-  },
-  {
-    id: "interchange",
-    time: "08:22",
-    title: "Interchange Switch & Platform Transfer",
-    detail:
-      "Mobility multiplier (1.0x / 1.3x / 1.8x) adjusts transfer requirement across footbridges and escalators at Kanpur Central.",
-    badge: "Transfer Calc",
-    status: "AT_RISK",
-  },
-  {
-    id: "fallback",
-    time: "08:30",
-    title: "Critical Threshold & Fallback Routing",
-    detail:
-      "When remaining buffer drops below feasible limits, Kernelraise surfaces verified onward train and bus alternatives.",
-    badge: "Fallback Ready",
-    status: "CRITICAL",
-  },
-];
+    return {
+      time: trip.estimatedArrival ?? "--:--",
+      train: trip.train1No,
+      route: `${trip.stationCode} · PF ${trip.fromPlatform ?? "-"}→${trip.toPlatform ?? "-"}`,
+      destination: `${trainName} (${station?.stationName ?? trip.stationCode})`,
+      gate: `PF ${trip.toPlatform ?? "-"}`,
+      speed: avgSpeed,
+      status: statusMap[trip.status ?? "SAFE"] ?? "ON TIME",
+    };
+  });
+}
 
 export function OverviewScreen({
   onGoToJourney,
   onGoToRadar,
   onOpenDemoControl,
+  trips = [],
+  stations = [],
+  hasApiBaseUrl = false,
+  isLoadingCatalog = false,
+  catalogError = null,
+  onOpenConnectionSettings,
 }: OverviewScreenProps) {
+  const { isOps } = useAppMode();
   const [searchQuery, setSearchQuery] = useState("");
-  const [previewIdx, setPreviewIdx] = useState(1);
-  const [scrubberIdx, setScrubberIdx] = useState(1);
-  const telemetrySectionRef = useRef<HTMLDivElement>(null);
-
-  const preview = PREVIEW_MODES[previewIdx];
-
   const matchingCorridors = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return TRAIN_1_OPTIONS.slice(0, 3);
-    return TRAIN_1_OPTIONS.filter(
-      (t) =>
-        t.number.toLowerCase().includes(q) ||
-        t.name.toLowerCase().includes(q) ||
-        t.corridor.toLowerCase().includes(q),
-    ).slice(0, 4);
-  }, [searchQuery]);
+    return trips
+      .filter((trip) =>
+        !q ||
+        `${trip.train1No} ${trip.train2No} ${trip.stationCode}`
+          .toLowerCase()
+          .includes(q),
+      )
+      .slice(0, 4);
+  }, [searchQuery, trips]);
+
+  const liveBoardRows = useMemo(() => mapTripsToDepartureRows(trips, stations), [trips, stations]);
+  const livePreviewTrip = trips[0];
+  const livePreviewVelocity = livePreviewTrip?.recentSpeedsKmh?.length
+    ? Math.round(
+        livePreviewTrip.recentSpeedsKmh.reduce((sum, speed) => sum + speed, 0) /
+          livePreviewTrip.recentSpeedsKmh.length,
+      )
+    : null;
+
+  const filteredDepartureRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return liveBoardRows;
+    return liveBoardRows.filter((row) =>
+      `${row.time} ${row.train ?? ""} ${row.route ?? ""} ${row.destination} ${row.gate} ${row.status}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [liveBoardRows, searchQuery]);
 
   return (
-    <div className="flex flex-col gap-10">
-      {/* 0. Scroll-Locked Railway Cinema Hero (primary arrival centerpiece) */}
-      <MetroHero
-        contained
-        title="KERNELRAISE"
-        scrollHint="SCROLL TO SCRUB TRANSIT"
-        tagline="Every winter rail connection, predicted before fog hits."
-        onConfigureJourney={onGoToJourney}
-        onSkipToContent={() => {
-          telemetrySectionRef.current?.scrollIntoView({ behavior: "smooth" });
-        }}
-      />
+    <div className="flex flex-col gap-8">
+      {/* 1. Hero Ribbon (Atmospheric Mist Wash) */}
+      <section
+        aria-labelledby="overview-hero-heading"
+        style={{ backgroundImage: "var(--mist-gradient)" }}
+        className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--kr-shadow-card)] sm:p-7"
+      >
+        <div className="grid items-center gap-7 lg:grid-cols-12">
+          <div className="flex flex-col gap-4 lg:col-span-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="accent">Winter Corridor Advisory</Badge>
+              <Badge tone="neutral">Live Transfer Intelligence</Badge>
+            </div>
 
-      {/* 1. Hero Section */}
-      <section ref={telemetrySectionRef} aria-labelledby="overview-hero-heading" className="grid items-center gap-8 lg:grid-cols-12">
-        <div className="flex flex-col gap-5 lg:col-span-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="accent">Station Board · Rail Telemetry</Badge>
-            <Badge tone="neutral">Interactive System Preview</Badge>
+            <h1
+              id="overview-hero-heading"
+              className="font-[family-name:var(--kr-font-display)] text-3xl leading-[1.12] font-bold tracking-tight text-[var(--text)] sm:text-4xl"
+            >
+              Calm, predictive rail transfers through winter fog.
+            </h1>
+
+            <p className="max-w-xl text-[15px] leading-relaxed text-[var(--text-muted)] sm:text-base">
+              Kernelraise monitors inbound locomotive speed across foggy corridors, scales platform walks for passenger mobility, and prepares onward fallback connections before your buffer runs out.
+            </p>
+
+            {/* Paired Solid + Outlined CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button size="lg" variant="primary" onClick={onGoToJourney}>
+                <span>Configure Journey</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <Button size="lg" variant="outline" onClick={onGoToRadar}>
+                <Radar className="h-4 w-4 text-[var(--action)]" aria-hidden="true" />
+                <span>Open Fog Radar</span>
+              </Button>
+              {isOps ? (
+                <Button size="lg" variant="ghost" onClick={onOpenDemoControl}>
+                  <span>Demo Control</span>
+                </Button>
+              ) : null}
+            </div>
           </div>
 
-          <h1
-            id="overview-hero-heading"
-            className="font-[family-name:var(--kr-font-display)] text-3xl leading-[1.12] font-bold tracking-tight text-foreground sm:text-4xl lg:text-[42px]"
-          >
-            Predict multi-leg rail connections before fog breaks your transfer.
-          </h1>
-
-          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Kernelraise tracks inbound locomotive velocity through winter fog corridors, computes mobility-adjusted platform transfers, and prepares onward fallback services the moment your connection turns critical.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button size="lg" onClick={onGoToJourney}>
-              <span>Configure Journey</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-            <Button size="lg" variant="secondary" onClick={onGoToRadar}>
-              <Radar className="h-4 w-4 text-accent" aria-hidden="true" />
-              <span>Open Live Fog Radar</span>
-            </Button>
-            <Button size="lg" variant="outline" onClick={onOpenDemoControl}>
-              <span>Demo Control</span>
-            </Button>
+          <div className="lg:col-span-6">
+            <RailHeroIllustration telemetryBadge={isOps ? "Backend powered" : "Live telemetry"} />
           </div>
+        </div>
+      </section>
 
-          <div className="pt-2">
+      {/* 2. 4 Clean Metric Strip Items (Borderless / Hairline Dividers) */}
+      <section aria-label="Corridor operating baselines">
+        <dl className="grid grid-cols-2 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="px-4 py-4 sm:first:pl-1">
+            <dt className="text-xs font-medium text-[var(--text-muted)]">Supported Hubs</dt>
+            <dd className="mt-1 font-mono text-2xl font-bold text-[var(--text)] tabular-telemetry">
+              {stations.length}
+            </dd>
+          </div>
+          <div className="px-4 py-4">
+            <dt className="text-xs font-medium text-[var(--text-muted)]">Fog Window</dt>
+            <dd className="mt-1 font-mono text-lg font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
+              23:00–07:00 IST
+            </dd>
+          </div>
+          <div className="px-4 py-4">
+            <dt className="text-xs font-medium text-[var(--text-muted)]">Velocity Trigger</dt>
+            <dd className="mt-1 font-mono text-lg font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
+              &lt; 35 km/h
+            </dd>
+          </div>
+          <div className="px-4 py-4 sm:last:pr-1">
+            <dt className="text-xs font-medium text-[var(--text-muted)]">Transfer Profiles</dt>
+            <dd className="mt-1 font-mono text-lg font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
+              1.0x / 1.3x / 1.8x
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* 3. 12-Column Middle Grid: Departure Board (8 cols) + Cab Speedometer (4 cols) */}
+      <section aria-labelledby="overview-telemetry-heading" className="flex flex-col gap-5">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div>
+            <span className="text-xs font-semibold tracking-wide text-[var(--action)]">
+              Live Corridor Preview
+            </span>
+            <h2
+              id="overview-telemetry-heading"
+              className="mt-0.5 font-[family-name:var(--kr-font-display)] text-2xl font-bold text-[var(--text)]"
+            >
+              Interchange Departure Board &amp; Cab Speedometer
+            </h2>
+          </div>
+        </div>
+
+        <div className="grid items-start gap-6 lg:grid-cols-12">
+          {/* 8 cols: Search + 6-col Departure Board + Corridor Quick-Select Chips */}
+          <div className="flex flex-col gap-3.5 lg:col-span-8">
+            {isLoadingCatalog ? (
+              <p role="status" className="text-xs text-[var(--text-muted)]">Loading live catalog...</p>
+            ) : catalogError ? (
+              <p role="alert" className="text-xs text-[var(--kr-critical)]">
+                {isOps ? catalogError : COMMUTER_OFFLINE_MESSAGE}
+              </p>
+            ) : null}
             <BorderBeamSearch
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder="Quick lookup: Shatabdi 12002, Vande Bharat 22436, Kanpur..."
+              placeholder="Search live train or station..."
               shortcutHint="Search"
               aria-label="Search monitored train corridors"
             />
+
+            {filteredDepartureRows.length > 0 ? (
+              <TrainDepartureBoard
+                title="LIVE CORRIDOR · MONITORED TRIPS"
+                rows={filteredDepartureRows}
+              />
+            ) : (
+              <div className="rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface)] px-5 py-8 text-center text-sm text-[var(--text-muted)]">
+                {liveBoardRows.length === 0 ? (
+                  <div className="flex flex-col items-center gap-3">
+                    <p>
+                      {isOps
+                        ? hasApiBaseUrl
+                          ? "No active monitored trips returned from the backend yet. Configure a journey to start monitoring."
+                          : "Connect your backend API URL to load live monitored trips from DynamoDB."
+                        : COMMUTER_OFFLINE_MESSAGE}
+                    </p>
+                    {isOps && !hasApiBaseUrl && onOpenConnectionSettings ? (
+                      <Button size="sm" variant="outline" onClick={onOpenConnectionSettings}>
+                        Connect API
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={onGoToJourney}>
+                        Configure Journey
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    No departure row matched &ldquo;{searchQuery}&rdquo;. Clear search or configure a custom journey.
+                  </>
+                )}
+              </div>
+            )}
+
             {matchingCorridors.length > 0 ? (
-              <div className="mt-2.5 flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-[var(--text-muted)]">Quick corridors:</span>
                 {matchingCorridors.map((train) => (
                   <button
-                    key={train.number}
+                    key={train.tripId}
                     type="button"
                     onClick={onGoToJourney}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 font-mono text-xs text-muted-foreground transition-colors hover:border-accent/60 hover:text-foreground tabular-telemetry"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-mist)] px-3 py-1 text-xs text-[var(--text)] transition-colors hover:border-[var(--action)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                   >
-                    <TrainFront className="h-3 w-3 text-accent" aria-hidden="true" />
-                    <span className="font-bold text-foreground">{train.number}</span>
-                    <span>{train.name}</span>
+                    <TrainFront className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
+                    <span className="font-mono font-semibold tabular-telemetry">{train.train1No}</span>
+                    <span className="text-[var(--text-muted)]">{train.stationCode}</span>
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="mt-2 text-xs text-muted-foreground">
-                No reference corridor matched "{searchQuery}". Use Trip Setup to enter custom train IDs.
+              <p className="text-xs text-[var(--text-muted)]">
+                No active corridor matched &ldquo;{searchQuery}&rdquo;. Use Journey to enter custom train IDs.
               </p>
             )}
           </div>
+
+          {/* 4 cols: Cab Speedometer + Soft Pill Mode Toggles */}
+          <Card className="flex flex-col justify-between lg:col-span-4">
+            <CardHeader className="pb-2">
+              <CardTitle>Cab Speedometer</CardTitle>
+              <CardDescription>
+                Interactive fog-zone velocity gauge
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center gap-4 pt-1">
+              <TrainSpeedometer
+                velocityKmh={livePreviewVelocity}
+                status={livePreviewTrip?.status ?? "SAFE"}
+              />
+
+              <p className="text-center text-xs leading-relaxed text-[var(--text-muted)]">
+                {livePreviewTrip
+                  ? isOps
+                    ? `Latest backend speed for Train ${livePreviewTrip.train1No}.`
+                    : `Latest corridor speed for Train ${livePreviewTrip.train1No}.`
+                  : "Configure a monitored trip to show live velocity."}
+              </p>
+            </CardContent>
+          </Card>
         </div>
 
-        <div className="lg:col-span-6">
-          <RailHeroIllustration />
-        </div>
-      </section>
-
-      {/* 2. Station Departure Board Showcase & Fog Corridor Hubs */}
-      <section aria-label="Station departure board and fog corridor hubs" className="grid items-start gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <TrainDepartureBoard
-            title="CNB INTERCHANGE · DEPARTURE BOARD (PREVIEW)"
-            rows={PREVIEW_DEPARTURE_ROWS}
-          />
-        </div>
-
-        <Card className="lg:col-span-5">
-          <CardHeader>
-            <CardTitle className="font-mono text-sm tracking-[0.14em] uppercase">
-              Fog-Belt Interchange Hubs
-            </CardTitle>
-            <CardDescription>
-              High-density winter transfer junctions supported in Trip Setup
-            </CardDescription>
+        {/* Track Engine Schematic */}
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle>Track Block, Signal Mast &amp; Turnout Switch</CardTitle>
+                <CardDescription>
+                  Live locomotive progression into interchange platform transfer
+                </CardDescription>
+              </div>
+              <Badge tone="neutral">
+                <span className="font-mono tabular-telemetry">{stations.length}</span>
+                <span>Monitored Hubs</span>
+              </Badge>
+            </div>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {INTERCHANGE_STATIONS.map((hub) => (
-              <span
-                key={hub.code}
-                className="rounded-full border border-border bg-secondary px-3 py-1 font-mono text-xs text-foreground tabular-telemetry"
-              >
-                <strong className="text-ring">{hub.code}</strong> · {hub.name}
-              </span>
-            ))}
+          <CardContent className="flex flex-col gap-4">
+            <IsometricSwitchStrip
+              train1={livePreviewTrip?.train1No ?? "--"}
+              train2={livePreviewTrip?.train2No ?? "--"}
+              station={livePreviewTrip?.stationCode ?? "--"}
+              status={livePreviewTrip?.status ?? "SAFE"}
+              fogVelocityKmh={livePreviewVelocity}
+              transferMinutes={livePreviewTrip?.effectiveBufferMins ?? null}
+            />
+
+            <MiniIsometricShuttle
+              trainNumber={livePreviewTrip?.train1No ?? "--"}
+              interchangeCode={livePreviewTrip?.stationCode ?? "--"}
+              status={livePreviewTrip?.status ?? "SAFE"}
+            />
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-xs font-medium text-[var(--text-muted)]">Fog-belt hubs:</span>
+              {stations.map((hub) => (
+                <span
+                  key={hub.stationCode}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-mist)]/70 px-2.5 py-0.5 text-xs text-[var(--text)]"
+                >
+                  <strong className="font-mono font-semibold text-[var(--action)] tabular-telemetry">
+                    {hub.stationCode}
+                  </strong>
+                  <span>{hub.stationName}</span>
+                </span>
+              ))}
+            </div>
           </CardContent>
         </Card>
-      </section>
-
-      {/* 3. Interactive Speedometer & Track/Engine Telemetry Preview */}
-      <section aria-labelledby="overview-telemetry-heading" className="flex flex-col gap-4">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <span className="font-mono text-xs font-bold tracking-[0.18em] text-accent uppercase">
-              Interactive System Preview
-            </span>
-            <h2
-              id="overview-telemetry-heading"
-              className="mt-1 font-[family-name:var(--kr-font-display)] text-2xl font-bold text-foreground"
-            >
-              Cab Speedometer &amp; Block Signal Schematic
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Preview corridor speed">
-            {PREVIEW_MODES.map((mode, idx) => (
-              <Button
-                key={mode.id}
-                size="sm"
-                variant={idx === previewIdx ? "primary" : "outline"}
-                onClick={() => setPreviewIdx(idx)}
-              >
-                {mode.label}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-12">
-          <Card className="flex flex-col justify-between lg:col-span-4">
-            <CardHeader>
-              <CardTitle>Locomotive Speedometer</CardTitle>
-              <CardDescription>
-                Amber caution arc marks fog-restricted velocity under 55 km/h
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-1 items-center justify-center py-2">
-              <TrainSpeedometer
-                velocityKmh={preview.velocity}
-                status={preview.status}
-              />
-            </CardContent>
-          </Card>
-
-          <Card className="flex flex-col justify-between lg:col-span-8">
-            <CardHeader>
-              <CardTitle>Track Block, Signal Mast &amp; Turnout Switch</CardTitle>
-              <CardDescription>
-                Live locomotive progression into interchange platform transfer
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <TrackEngineSchematic
-                train1="12002"
-                train2="12452"
-                station="CNB"
-                status={preview.status}
-                fogVelocityKmh={preview.velocity}
-                transferMinutes={preview.transferMin}
-              />
-            </CardContent>
-          </Card>
-        </div>
       </section>
 
       {/* 4. Core Capabilities Grid */}
       <section aria-labelledby="overview-capabilities-heading" className="flex flex-col gap-4">
         <div>
-          <span className="font-mono text-xs font-bold tracking-[0.18em] text-accent uppercase">
-            Operational Capabilities
+          <span className="text-xs font-semibold tracking-wide text-[var(--action)]">
+            Transfer Safeguards
           </span>
           <h2
             id="overview-capabilities-heading"
-            className="mt-1 font-[family-name:var(--kr-font-display)] text-2xl font-bold text-foreground"
+            className="mt-0.5 font-[family-name:var(--kr-font-display)] text-2xl font-bold text-[var(--text)]"
           >
             Built for winter railway transfer decisions
           </h2>
@@ -316,27 +381,27 @@ export function OverviewScreen({
               Icon: Compass,
             },
             {
-              title: "Backend-Owned Risk",
-              desc: "Zero client guesswork: SAFE, AT RISK, and CRITICAL states come straight from the risk engine.",
+              title: "Grounded Risk Engine",
+              desc: "SAFE, AT RISK, and CRITICAL states come directly from live corridor calculations.",
               Icon: ShieldCheck,
             },
             {
               title: "Contextual Fallbacks",
-              desc: "Surfaces alternative onward rail and bus services with verified inventory provenance.",
+              desc: "Surfaces alternative onward rail and bus services the moment a connection tightens.",
               Icon: GitBranch,
             },
           ].map((cap) => {
             const Icon = cap.Icon;
             return (
               <Card key={cap.title}>
-                <CardHeader>
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-border bg-secondary text-accent">
+                <CardHeader className="pb-2">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface-mist)] text-[var(--action)]">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <CardTitle className="mt-2 text-base">{cap.title}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{cap.desc}</p>
+                  <p className="text-xs leading-relaxed text-[var(--text-muted)]">{cap.desc}</p>
                 </CardContent>
               </Card>
             );
@@ -344,48 +409,19 @@ export function OverviewScreen({
         </div>
       </section>
 
-      {/* 5. Corridor Checkpoint Scrubber */}
-      <section aria-labelledby="overview-scrubber-heading" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="font-mono text-xs font-bold tracking-[0.18em] text-accent uppercase">
-              Corridor Lifecycle Scrubber
-            </span>
-            <h2
-              id="overview-scrubber-heading"
-              className="mt-1 font-[family-name:var(--kr-font-display)] text-2xl font-bold text-foreground"
-            >
-              Inspect how fog delays cascade through an interchange
-            </h2>
-          </div>
-          <Badge tone="neutral">
-            <Activity className="h-3 w-3 text-accent" aria-hidden="true" />
-            <span>Hover or arrow-key ticks</span>
-          </Badge>
-        </div>
-
-        <Card className="p-5">
-          <ChapterScrubber
-            items={SCRUBBER_CHECKPOINTS}
-            activeIndex={scrubberIdx}
-            onSelect={setScrubberIdx}
-            ariaLabel="Corridor lifecycle checkpoint scrubber"
-          />
-        </Card>
-      </section>
 
       {/* 6. Kernelraise Station Wordmark Footer */}
-      <footer className="flex flex-col items-start justify-between gap-4 rounded-[12px] border-2 border-foreground/70 bg-card px-6 py-6 sm:flex-row sm:items-center">
+      <footer className="flex flex-col items-start justify-between gap-4 rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface-mist)]/55 px-6 py-5 sm:flex-row sm:items-center">
         <div>
-          <div className="font-mono text-2xl font-bold tracking-[0.22em] text-foreground">
-            KERNELRAISE
+          <div className="font-[family-name:var(--kr-font-display)] text-xl font-bold tracking-[0.14em] text-[var(--text)] uppercase">
+            Kernelraise
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
             Winter Railway Connection Risk Monitoring &amp; Fallback Dispatch Intelligence
           </p>
         </div>
-        <Button onClick={onGoToJourney}>
-          <span>Start Monitoring Trip</span>
+        <Button variant="primary" onClick={onGoToJourney}>
+          <span>Start Monitoring Journey</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
       </footer>

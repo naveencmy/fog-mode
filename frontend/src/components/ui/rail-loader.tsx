@@ -18,7 +18,7 @@ export function RailLoader({
     return (
       <div
         className={cn(
-          "flex flex-col items-center justify-center rounded-[12px] border-2 border-foreground/60 bg-card p-6",
+          "flex flex-col items-center justify-center rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--kr-shadow-card)]",
           className,
         )}
       >

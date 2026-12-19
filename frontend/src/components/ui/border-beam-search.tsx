@@ -24,17 +24,17 @@ export function BorderBeamSearch({
   return (
     <div
       className={cn(
-        "relative flex min-h-11 items-center gap-2.5 overflow-hidden rounded-[10px] border bg-secondary px-3.5 transition-colors duration-150",
+        "relative flex min-h-11 items-center gap-2.5 overflow-hidden rounded-[10px] border bg-[var(--surface)] px-3.5 transition-colors duration-150",
         focused
-          ? "border-ring shadow-[0_0_0_1px_rgba(224,87,61,0.3)]"
-          : "border-input hover:border-muted-foreground/50",
+          ? "border-[var(--accent)] outline-2 outline-offset-2 outline-[var(--ring)]"
+          : "border-[var(--border)] hover:border-[var(--text-muted)]",
         containerClassName,
       )}
     >
       <Search
         className={cn(
           "h-4 w-4 shrink-0 transition-colors",
-          focused ? "text-accent" : "text-muted-foreground",
+          focused ? "text-[var(--action)]" : "text-[var(--text-muted)]",
         )}
         aria-hidden="true"
       />
@@ -53,7 +53,7 @@ export function BorderBeamSearch({
         }}
         placeholder={placeholder}
         className={cn(
-          "w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden",
+          "w-full bg-transparent text-[15px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden",
           className,
         )}
         {...props}
@@ -64,12 +64,12 @@ export function BorderBeamSearch({
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear search"
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground"
+          className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-mist)] hover:text-[var(--text)]"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       ) : shortcutHint ? (
-        <kbd className="hidden shrink-0 rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-muted-foreground uppercase sm:inline-block">
+        <kbd className="hidden shrink-0 rounded-md border border-[var(--border)] bg-[var(--surface-mist)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] sm:inline-block">
           {shortcutHint}
         </kbd>
       ) : null}
@@ -81,7 +81,7 @@ export function BorderBeamSearch({
           focused ? "opacity-100" : "opacity-0",
         )}
       >
-        <span className="kr-beam-sweep block h-full w-2/5 bg-gradient-to-r from-transparent via-accent to-primary" />
+        <span className="kr-beam-sweep block h-full w-2/5 bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent" />
       </span>
     </div>
   );

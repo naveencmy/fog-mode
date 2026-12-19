@@ -1,8 +1,19 @@
-import { ArrowRight, Compass, FlaskConical, Radar, Route, SlidersHorizontal, WifiOff } from "lucide-react";
+import {
+  ArrowRight,
+  Compass,
+  FlaskConical,
+  Radar,
+  RotateCcw,
+  Route,
+  SlidersHorizontal,
+  WifiOff,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/shell/BrandMark";
 import { Button } from "@/components/ui/button";
+import { Dock, DockIcon, DockItem, DockLabel } from "@/components/ui/dock";
 import { MonitoringBadge, StatusBadge } from "@/components/ui/status-badge";
+import { useAppMode } from "@/context/AppModeContext";
 import { cn } from "@/lib/utils";
 import type { RiskStatus, TripRecord } from "@/types/api";
 
@@ -11,12 +22,14 @@ export type AppRoute = "overview" | "journey" | "radar";
 export interface AppShellProps {
   activeRoute: AppRoute;
   onNavigate: (route: AppRoute) => void;
+  onReplayIntro?: () => void;
   activeTrip: TripRecord | null;
   riskStatus: RiskStatus | null;
   isMonitoring: boolean;
   isSimulated: boolean;
   isStale: boolean;
   hasApiBaseUrl: boolean;
+  lastLatencyMs?: number | null;
   onOpenDemoControl: () => void;
   onOpenConnectionSettings: () => void;
   children: ReactNode;
@@ -31,167 +44,161 @@ const NAV_ITEMS: Array<{ id: AppRoute; label: string; icon: typeof Route }> = [
 export function AppShell({
   activeRoute,
   onNavigate,
+  onReplayIntro,
   activeTrip,
   riskStatus,
   isMonitoring,
   isSimulated,
   isStale,
   hasApiBaseUrl,
+  lastLatencyMs = null,
   onOpenDemoControl,
   onOpenConnectionSettings,
   children,
 }: AppShellProps) {
+  const { mode, setMode, isOps } = useAppMode();
+
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-[var(--page)] text-[var(--text)] transition-colors duration-200">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[8px] focus:bg-accent focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-accent-foreground"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[10px] focus:bg-[var(--action)] focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--action-text)]"
       >
         Skip to main content
       </a>
 
-      <div className="flex flex-1 flex-col lg:flex-row">
-        {/* Desktop Rail Sidebar */}
-        <aside
-          aria-label="Primary navigation"
-          className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-card p-4 lg:flex"
-        >
-          <div className="flex flex-col gap-6">
-            <div className="flex items-center gap-3 px-2 py-1">
-              <BrandMark className="h-9 w-9 shrink-0" />
+      {/* Single-Row Top Navigation Bar (Full-Width, Zero Sidebar) */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--page)]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          {/* Left: Brand Mark + Active Corridor Chip */}
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate("overview")}
+              className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[10px] px-1 py-0.5 text-left transition-colors hover:bg-[var(--surface-mist)]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              aria-label="Kernelraise Overview"
+            >
+              <BrandMark className="h-8 w-8 shrink-0" />
               <div className="min-w-0">
-                <div className="font-[family-name:var(--kr-font-display)] text-base font-bold tracking-tight text-foreground">
+                <div className="font-[family-name:var(--kr-font-display)] text-sm font-bold tracking-tight text-[var(--text)] sm:text-[15px]">
                   Kernelraise
                 </div>
-                <div className="font-mono text-[10px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">
-                  Rail Dispatch Intel
+                <div className="hidden text-[10px] font-medium text-[var(--text-muted)] xl:block">
+                  {isOps ? "Ops Telemetry" : "Rail Companion"}
                 </div>
               </div>
-            </div>
+            </button>
 
-            <nav className="flex flex-col gap-1.5" aria-label="Workspace sections">
+            {activeTrip ? (
+              <div className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs text-[var(--text)] xl:flex">
+                <span className="font-mono font-semibold tabular-telemetry">
+                  {activeTrip.train_1}
+                </span>
+                <ArrowRight className="h-3 w-3 text-[var(--action)]" aria-hidden="true" />
+                <span className="font-mono font-semibold text-[var(--action)] tabular-telemetry">
+                  {activeTrip.interchange_station}
+                </span>
+                <ArrowRight className="h-3 w-3 text-[var(--action)]" aria-hidden="true" />
+                <span className="font-mono font-semibold tabular-telemetry">
+                  {activeTrip.train_2}
+                </span>
+                {riskStatus ? (
+                  <span className="ml-1">
+                    <StatusBadge status={riskStatus} size="sm" />
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Center (Desktop >= 768px): Magnified Dock with Icon + Visible Label */}
+          <div className="hidden md:flex">
+            <Dock aria-label="Workspace sections">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeRoute === item.id;
                 return (
-                  <button
+                  <DockItem
                     key={item.id}
-                    type="button"
+                    active={active}
                     onClick={() => onNavigate(item.id)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-11 items-center gap-3 rounded-[8px] px-3.5 text-sm font-medium transition-colors",
-                      active
-                        ? "border-2 border-foreground/75 bg-secondary text-foreground"
-                        : "border border-transparent text-muted-foreground hover:bg-secondary/65 hover:text-foreground",
-                    )}
+                    ariaCurrent={active ? "page" : undefined}
+                    ariaLabel={item.label}
                   >
-                    <Icon
-                      className={cn("h-4 w-4", active ? "text-accent" : "text-muted-foreground")}
-                      aria-hidden="true"
-                    />
-                    <span>{item.label}</span>
-                  </button>
+                    <DockIcon>
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </DockIcon>
+                    <DockLabel>{item.label}</DockLabel>
+                  </DockItem>
                 );
               })}
-            </nav>
-
-            {/* Current journey indicator card in rail */}
-            <div className="rounded-[10px] border-2 border-foreground/60 bg-secondary p-3.5">
-              <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-muted-foreground uppercase">
-                Active Corridor
-              </div>
-              {activeTrip ? (
-                <div className="mt-2 flex flex-col gap-1.5">
-                  <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-foreground tabular-telemetry">
-                    <span>{activeTrip.train_1}</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                    <span>{activeTrip.interchange_station}</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                    <span>{activeTrip.train_2}</span>
-                  </div>
-                  <div className="font-mono text-[11px] text-muted-foreground tabular-telemetry">
-                    ID: {activeTrip.trip_id}
-                  </div>
-                  {riskStatus ? (
-                    <div className="pt-1">
-                      <StatusBadge status={riskStatus} size="sm" />
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  Configure a multi-leg trip to begin connection monitoring.
-                </p>
-              )}
-            </div>
+            </Dock>
           </div>
 
-          <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <button
-              type="button"
-              onClick={onOpenConnectionSettings}
-              className="flex items-center justify-between rounded-[8px] border border-border bg-background/70 px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-input hover:text-foreground"
+          {/* Right: Mode Toggle + Monitoring Pill + Ops Controls + Replay Intro */}
+          <div className="flex shrink-0 items-center gap-2">
+            <div
+              role="group"
+              aria-label="Display mode"
+              className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0.5"
             >
-              <span className="flex items-center gap-2">
-                {hasApiBaseUrl ? (
-                  <span className="h-2 w-2 rounded-full bg-[#16A34A]" aria-hidden="true" />
-                ) : (
-                  <WifiOff className="h-3.5 w-3.5 text-[#D97706]" aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={mode === "commuter"}
+                onClick={() => setMode("commuter")}
+                className={cn(
+                  "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ring)]",
+                  mode === "commuter"
+                    ? "bg-[var(--action)] text-[var(--action-text)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]",
                 )}
-                <span>{hasApiBaseUrl ? "Backend Configured" : "API URL Unset"}</span>
-              </span>
-              <span className="font-mono text-[11px] font-semibold text-ring">Configure</span>
-            </button>
-          </div>
-        </aside>
+              >
+                Commuter
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "ops"}
+                onClick={() => setMode("ops")}
+                className={cn(
+                  "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ring)]",
+                  mode === "ops"
+                    ? "bg-[var(--action)] text-[var(--action-text)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]",
+                )}
+              >
+                Ops / AWS
+              </button>
+            </div>
 
-        {/* Main Content Column */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
-            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex items-center gap-2.5 lg:hidden">
-                  <BrandMark className="h-8 w-8 shrink-0" />
-                  <span className="font-[family-name:var(--kr-font-display)] text-sm font-bold tracking-tight text-foreground">
-                    Kernelraise
+            <div className="hidden lg:block">
+              <MonitoringBadge active={isMonitoring} simulated={isSimulated} stale={isStale} />
+            </div>
+
+            {isOps ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenConnectionSettings}
+                  aria-label={hasApiBaseUrl ? "Configure API URL" : "API URL Unset — Configure"}
+                  className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--text-muted)] hover:text-[var(--text)] sm:inline-flex"
+                >
+                  {hasApiBaseUrl ? (
+                    <span className="h-2 w-2 rounded-full bg-[var(--kr-safe)]" aria-hidden="true" />
+                  ) : (
+                    <WifiOff className="h-3.5 w-3.5 text-[var(--kr-at-risk)]" aria-hidden="true" />
+                  )}
+                  <span className="hidden xl:inline">
+                    {hasApiBaseUrl ? "API Configured" : "API URL Unset"}
                   </span>
-                </div>
+                </button>
 
-                {activeTrip ? (
-                  <div className="hidden items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1 font-mono text-xs text-foreground tabular-telemetry sm:flex">
-                    <span className="text-muted-foreground">LEG:</span>
-                    <span className="font-bold">{activeTrip.train_1}</span>
-                    <ArrowRight className="h-3 w-3 text-accent" aria-hidden="true" />
-                    <span className="font-bold text-primary">{activeTrip.interchange_station}</span>
-                    <ArrowRight className="h-3 w-3 text-accent" aria-hidden="true" />
-                    <span className="font-bold">{activeTrip.train_2}</span>
-                  </div>
-                ) : (
-                  <div className="hidden font-mono text-xs text-muted-foreground sm:block">
-                    NO ACTIVE MONITORED CONNECTION
-                  </div>
-                )}
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-                <MonitoringBadge
-                  active={isMonitoring}
-                  simulated={isSimulated}
-                  stale={isStale}
-                />
-
-                {!hasApiBaseUrl ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={onOpenConnectionSettings}
-                    className="lg:hidden"
-                    aria-label="Configure backend API URL"
+                {typeof lastLatencyMs === "number" ? (
+                  <span
+                    aria-label={`API latency ${lastLatencyMs} milliseconds`}
+                    className="hidden items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-xs font-semibold text-[var(--text)] tabular-telemetry lg:inline-flex"
                   >
-                    <WifiOff className="h-3.5 w-3.5 text-[#D97706]" aria-hidden="true" />
-                    <span className="hidden sm:inline">API</span>
-                  </Button>
+                    {lastLatencyMs} ms
+                  </span>
                 ) : null}
 
                 <Button
@@ -199,50 +206,75 @@ export function AppShell({
                   size="sm"
                   onClick={onOpenDemoControl}
                   aria-label="Open Demo Control panel"
-                  className="border-input"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                  <FlaskConical className="hidden h-3.5 w-3.5 text-muted-foreground sm:inline" aria-hidden="true" />
-                  <span>Demo Control</span>
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
+                  <FlaskConical className="hidden h-3.5 w-3.5 text-[var(--text-muted)] sm:inline" aria-hidden="true" />
+                  <span className="hidden sm:inline">Demo Control</span>
                 </Button>
-              </div>
-            </div>
+              </>
+            ) : null}
 
-            <nav
-              aria-label="Mobile navigation"
-              className="flex items-center gap-2 border-t border-border bg-card px-4 py-2 lg:hidden"
-            >
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activeRoute === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onNavigate(item.id)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-9 flex-1 items-center justify-center gap-2 rounded-[8px] px-3 text-xs font-semibold transition-colors",
-                      active
-                        ? "border border-foreground/70 bg-secondary text-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Icon
-                      className={cn("h-3.5 w-3.5", active ? "text-accent" : "text-muted-foreground")}
-                      aria-hidden="true"
-                    />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </header>
-
-          <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
-            {children}
-          </main>
+            {onReplayIntro ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onReplayIntro}
+                aria-label="Replay intro cinema"
+                title="Replay Intro"
+                className="hidden sm:inline-flex"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            ) : null}
+          </div>
         </div>
+      </header>
+
+      {/* Full-Width Workspace Container */}
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-24 sm:px-6 md:pb-8"
+      >
+        {children}
+      </main>
+
+      {/* Mobile Floating Bottom Icon-Only Dock (< 768px) */}
+      <div className="fixed bottom-3 left-1/2 z-40 -translate-x-1/2 md:hidden">
+        <Dock aria-label="Mobile navigation" className="gap-1.5 px-2 py-1.5 shadow-[var(--kr-shadow-elevated)]">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeRoute === item.id;
+            return (
+              <DockItem
+                key={item.id}
+                active={active}
+                disableMagnification
+                onClick={() => onNavigate(item.id)}
+                ariaCurrent={active ? "page" : undefined}
+                ariaLabel={item.label}
+                className="h-11 w-11 px-0 py-0"
+              >
+                <DockIcon>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </DockIcon>
+                <DockLabel tooltipOnly>{item.label}</DockLabel>
+              </DockItem>
+            );
+          })}
+          {onReplayIntro ? (
+            <DockItem
+              disableMagnification
+              onClick={onReplayIntro}
+              ariaLabel="Replay Intro"
+              className="h-11 w-11 px-0 py-0"
+            >
+              <DockIcon>
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </DockIcon>
+              <DockLabel tooltipOnly>Replay Intro</DockLabel>
+            </DockItem>
+          ) : null}
+        </Dock>
       </div>
     </div>
   );

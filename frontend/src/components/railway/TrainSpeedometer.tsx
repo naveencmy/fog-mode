@@ -72,10 +72,10 @@ export function TrainSpeedometer({
 
   const arcColor =
     status === "CRITICAL"
-      ? "#ff6369"
+      ? "var(--kr-critical)"
       : status === "AT_RISK" || (hasVelocity && clamped <= fogThresholdKmh)
-        ? "#d97706"
-        : "#c34a31";
+        ? "var(--kr-at-risk)"
+        : "var(--accent)";
 
   return (
     <div
@@ -87,13 +87,13 @@ export function TrainSpeedometer({
       aria-valuetext={hasVelocity ? `${Math.round(clamped)} kilometers per hour` : "Velocity not supplied"}
       className={cn("flex flex-col items-center", className)}
     >
-      <div className="relative flex w-full max-w-[240px] flex-col items-center">
-        <svg viewBox="0 0 220 148" className="block w-full overflow-visible" aria-hidden="true">
+      <div className="relative flex w-full max-w-[232px] flex-col items-center">
+        <svg viewBox="0 0 220 144" className="block w-full overflow-visible" aria-hidden="true">
           {/* Base dial arc */}
           <path
             d={arcPath(START_DEG, END_DEG, R)}
             fill="none"
-            stroke="#3a3122"
+            stroke="var(--border)"
             strokeWidth="10"
             strokeLinecap="round"
           />
@@ -102,7 +102,8 @@ export function TrainSpeedometer({
           <path
             d={arcPath(START_DEG, fogEndDeg, R)}
             fill="none"
-            stroke="rgba(217,119,6,0.34)"
+            stroke="var(--kr-at-risk)"
+            strokeOpacity="0.25"
             strokeWidth="10"
             strokeLinecap="round"
           />
@@ -131,7 +132,8 @@ export function TrainSpeedometer({
                   y1={inner.y}
                   x2={outer.x}
                   y2={outer.y}
-                  stroke="rgba(243,234,211,0.5)"
+                  stroke="var(--text-muted)"
+                  strokeOpacity="0.45"
                   strokeWidth="1.5"
                   strokeLinecap="round"
                 />
@@ -140,10 +142,10 @@ export function TrainSpeedometer({
                   y={textPt.y}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fill="#b0a284"
+                  fill="var(--text-muted)"
                   fontSize="8.5"
                   fontWeight="600"
-                  style={{ fontVariantNumeric: "tabular-nums" }}
+                  style={{ fontFamily: "var(--kr-font-mono)", fontVariantNumeric: "tabular-nums" }}
                 >
                   {kmh}
                 </text>
@@ -157,25 +159,27 @@ export function TrainSpeedometer({
             y1={tailY}
             x2={tipX}
             y2={tipY}
-            stroke={hasVelocity ? "#f3ead3" : "#8a7c62"}
+            stroke={hasVelocity ? "var(--text)" : "var(--text-muted)"}
             strokeWidth="2.75"
             strokeLinecap="round"
           />
 
           {/* Center hub */}
-          <circle cx={CX} cy={CY} r="7" fill="#241e13" stroke="#c34a31" strokeWidth="2.25" />
-          <circle cx={CX} cy={CY} r="2.2" fill="#f3ead3" />
+          <circle cx={CX} cy={CY} r="7" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2.25" />
+          <circle cx={CX} cy={CY} r="2.2" fill="var(--text)" />
         </svg>
 
         {/* Digital Cab Odometer neatly below dial */}
         <div className="mt-1 flex flex-col items-center text-center">
-          <div className="rounded-[8px] border border-border bg-background px-3.5 py-1.5 shadow-inner">
-            <span className="font-mono text-2xl font-bold text-foreground tabular-telemetry">
+          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-1.5">
+            <span className="font-mono text-2xl font-bold text-[var(--text)] tabular-telemetry">
               {hasVelocity ? Math.round(clamped) : "—"}
             </span>
-            <span className="ml-1.5 font-mono text-xs font-medium text-muted-foreground">km/h</span>
+            <span className="ml-1.5 font-mono text-xs font-medium text-[var(--text-muted)] tabular-telemetry">
+              km/h
+            </span>
           </div>
-          <span className="mt-1.5 font-mono text-[11px] font-medium text-muted-foreground">
+          <span className="mt-1.5 text-xs font-medium text-[var(--text-muted)]">
             {hasVelocity && clamped <= fogThresholdKmh
               ? "Fog-restricted corridor speed"
               : hasVelocity

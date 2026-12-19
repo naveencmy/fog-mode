@@ -19,7 +19,7 @@ import { JourneyTimeline } from "@/components/radar/JourneyTimeline";
 import { IsometricRailDiorama } from "@/components/IsometricRailDiorama";
 import { OpsBottomDock } from "@/components/radar/OpsBottomDock";
 import { RiskBreakdown } from "@/components/radar/RiskBreakdown";
-import { IsometricSwitchStrip } from "@/components/IsometricSwitchStrip";
+import { JunctionStationStory } from "@/components/three/JunctionStationStory";
 import { TrainSpeedometer } from "@/components/railway/TrainSpeedometer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -835,13 +835,14 @@ export function LiveFogRadarScreen({
           rows={boardRows}
         />
 
-        <IsometricSwitchStrip
+        <JunctionStationStory
           train1={trip.train_1}
           train2={trip.train_2}
           station={trip.interchange_station}
           status={risk.status}
           fogVelocityKmh={risk.fog_velocity_kmh}
           transferMinutes={risk.transfer_requirement_min}
+          fallbackTrainNo={risk.fallbacks?.[0]?.service_number ?? null}
         />
 
         <div className="grid gap-4 lg:grid-cols-3">

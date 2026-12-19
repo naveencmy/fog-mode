@@ -81,7 +81,7 @@ export function AppShell({
               <BrandMark className="h-8 w-8 shrink-0" />
               <div className="min-w-0">
                 <div className="font-[family-name:var(--kr-font-display)] text-sm font-bold tracking-tight text-[var(--text)] sm:text-[15px]">
-                  Kernelraise
+                  FOGLINE
                 </div>
                 <div className="hidden text-[10px] font-medium text-[var(--text-muted)] xl:block">
                   {isOps ? "Ops Telemetry" : "Rail Companion"}

@@ -33,7 +33,7 @@ function clamp(v: number, min: number, max: number) {
 
 export default function MetroHero({
   videoSrc = DEFAULT_VIDEO,
-  title = "KERNELRAISE",
+  title = "FOGLINE",
   scrollHint = "SCROLL TO SCRUB",
   tagline = "Every winter rail connection, predicted before fog hits.",
   scrubDistance = 2400,
@@ -103,7 +103,7 @@ export default function MetroHero({
         if (p && typeof p.then === "function") {
           p.then(() => {
             if (typeof video.pause === "function") video.pause();
-          }).catch(() => {});
+          }).catch(() => { });
         } else if (typeof video.pause === "function") {
           video.pause();
         }

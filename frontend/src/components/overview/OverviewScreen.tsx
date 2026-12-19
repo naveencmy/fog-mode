@@ -9,8 +9,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { RailHeroIllustration } from "@/components/overview/RailHeroIllustration";
-import { IsometricSwitchStrip } from "@/components/IsometricSwitchStrip";
-import { MiniIsometricShuttle } from "@/components/MiniIsometricShuttle";
+import { JunctionStationStory } from "@/components/three/JunctionStationStory";
 import { TrainSpeedometer } from "@/components/railway/TrainSpeedometer";
 import { Badge } from "@/components/ui/badge";
 import { BorderBeamSearch } from "@/components/ui/border-beam-search";
@@ -93,9 +92,9 @@ export function OverviewScreen({
   const livePreviewTrip = trips[0];
   const livePreviewVelocity = livePreviewTrip?.recentSpeedsKmh?.length
     ? Math.round(
-        livePreviewTrip.recentSpeedsKmh.reduce((sum, speed) => sum + speed, 0) /
-          livePreviewTrip.recentSpeedsKmh.length,
-      )
+      livePreviewTrip.recentSpeedsKmh.reduce((sum, speed) => sum + speed, 0) /
+      livePreviewTrip.recentSpeedsKmh.length,
+    )
     : null;
 
   const filteredDepartureRows = useMemo(() => {
@@ -321,19 +320,13 @@ export function OverviewScreen({
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <IsometricSwitchStrip
-              train1={livePreviewTrip?.train1No ?? "--"}
-              train2={livePreviewTrip?.train2No ?? "--"}
-              station={livePreviewTrip?.stationCode ?? "--"}
+            <JunctionStationStory
+              train1={livePreviewTrip?.train1No ?? "13352"}
+              train2={livePreviewTrip?.train2No ?? "12621"}
+              station={livePreviewTrip?.stationCode ?? "MAS"}
               status={livePreviewTrip?.status ?? "SAFE"}
               fogVelocityKmh={livePreviewVelocity}
               transferMinutes={livePreviewTrip?.effectiveBufferMins ?? null}
-            />
-
-            <MiniIsometricShuttle
-              trainNumber={livePreviewTrip?.train1No ?? "--"}
-              interchangeCode={livePreviewTrip?.stationCode ?? "--"}
-              status={livePreviewTrip?.status ?? "SAFE"}
             />
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -414,7 +407,7 @@ export function OverviewScreen({
       <footer className="flex flex-col items-start justify-between gap-4 rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface-mist)]/55 px-6 py-5 sm:flex-row sm:items-center">
         <div>
           <div className="font-[family-name:var(--kr-font-display)] text-xl font-bold tracking-[0.14em] text-[var(--text)] uppercase">
-            Kernelraise
+            FOGLINE
           </div>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             Winter Railway Connection Risk Monitoring &amp; Fallback Dispatch Intelligence

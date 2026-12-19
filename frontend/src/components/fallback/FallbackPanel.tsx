@@ -367,7 +367,7 @@ export function FallbackPanel({ trip, risk, fallbacks, className }: FallbackPane
                 ) : null}
 
                 <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                  Kernelraise provides decision intelligence and does not execute ticket reservations directly. Proceed to your railway carrier or station desk with service{" "}
+                  FOGLINE provides decision intelligence and does not execute ticket reservations directly. Proceed to your railway carrier or station desk with service{" "}
                   <strong className="font-mono text-[var(--text)] tabular-telemetry">
                     {selectedAlternative.service_number}
                   </strong>

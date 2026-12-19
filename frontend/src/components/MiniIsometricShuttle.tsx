@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { useState } from "react";
+import { useAppMode } from "@/context/AppModeContext";
 import { cn } from "@/lib/utils";
 import type { RiskStatus } from "@/types/api";
-
-const LazyLocomotiveCanvas = lazy(() => import("@/components/three/LocomotiveCanvas"));
 
 export type ShuttleStage = "track" | "transfer" | "fallback";
 
@@ -15,10 +15,22 @@ export interface MiniIsometricShuttleProps {
   className?: string;
 }
 
-const NODES: Array<{ id: ShuttleStage; label: string }> = [
-  { id: "track", label: "Track" },
-  { id: "transfer", label: "Transfer" },
-  { id: "fallback", label: "Fallback" },
+const COS30 = 0.866;
+const SIN30 = 0.5;
+const OX = 210;
+const OY = 66;
+
+function iso(x: number, y: number, z = 0): [number, number] {
+  return [
+    Math.round((OX + (x - y) * COS30) * 10) / 10,
+    Math.round((OY + (x + y) * SIN30 - z) * 10) / 10,
+  ];
+}
+
+const NODES: Array<{ id: ShuttleStage; label: string; x: number }> = [
+  { id: "track", label: "Track", x: -115 },
+  { id: "transfer", label: "Transfer", x: 0 },
+  { id: "fallback", label: "Fallback", x: 115 },
 ];
 
 export function MiniIsometricShuttle({
@@ -29,8 +41,18 @@ export function MiniIsometricShuttle({
   onStageChange,
   className,
 }: MiniIsometricShuttleProps) {
+  const { isOps } = useAppMode();
+  const reduceMotion = useReducedMotion() ?? false;
   const [internal, setInternal] = useState<ShuttleStage>(activeStage ?? "track");
   const stage = activeStage ?? internal;
+
+  const activeNode = NODES.find((n) => n.id === stage) ?? NODES[0];
+  const [locoX, locoY] = iso(activeNode.x, 0, 4);
+
+  const accent = isOps ? "#7DDDD6" : "#00658C";
+  const signal = isOps ? "#22d3ee" : "#14B8C4";
+  const ballastTop = isOps ? "#0D2B36" : "#CFE3EA";
+  const sleeperColor = isOps ? "#1D4452" : "#95B3C0";
   const riskHex =
     status === "CRITICAL" ? "#ef4444" : status === "AT_RISK" ? "#f59e0b" : "#10b981";
 
@@ -61,21 +83,111 @@ export function MiniIsometricShuttle({
         </span>
       </div>
 
-      <div className="relative overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface-mist)]/60">
-        <Suspense fallback={<div className="h-32 w-full" aria-hidden="true" />}>
-          <LazyLocomotiveCanvas
-            progress={stage === "track" ? 0.18 : stage === "transfer" ? 0.5 : 0.82}
-            speedKmh={stage === "fallback" ? 28 : stage === "transfer" ? 42 : 64}
-            aspect={status === "CRITICAL" ? "danger" : status === "AT_RISK" ? "caution" : "clear"}
-            className="h-32 w-full"
-            ariaLabel={`3D locomotive at ${stage} stage`}
+      <div className="overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface-mist)]/60 px-2 py-2">
+        <svg
+          viewBox="0 0 420 130"
+          className="mx-auto block h-auto w-full"
+          role="img"
+          aria-label="Mini isometric railway shuttle track"
+        >
+          {/* Tilted 2:1 isometric rail bed */}
+          <polygon
+            points={[
+              iso(-155, -14, 0),
+              iso(155, -14, 0),
+              iso(155, 14, 0),
+              iso(-155, 14, 0),
+            ]
+              .map((p) => p.join(","))
+              .join(" ")}
+            fill={ballastTop}
           />
-        </Suspense>
-        <div className="pointer-events-none absolute inset-x-3 bottom-2 flex items-center justify-between font-mono text-[10px] font-semibold text-[var(--action)]">
-          <span>Track</span>
-          <span>{interchangeCode}</span>
-          <span>Fallback</span>
-        </div>
+          {Array.from({ length: 16 }, (_, i) => -140 + i * 18.5).map((sx) => (
+            <polygon
+              key={sx}
+              points={[
+                iso(sx, -10, 0.4),
+                iso(sx + 4, -10, 0.4),
+                iso(sx + 4, 10, 0.4),
+                iso(sx, 10, 0.4),
+              ]
+                .map((p) => p.join(","))
+                .join(" ")}
+              fill={sleeperColor}
+            />
+          ))}
+          {[-5.5, 5.5].map((off) => {
+            const [x1, y1] = iso(-155, off, 1.8);
+            const [x2, y2] = iso(155, off, 1.8);
+            return (
+              <line key={off} x1={x1} y1={y1} x2={x2} y2={y2} stroke={accent} strokeWidth="1.6" />
+            );
+          })}
+
+          {/* 3 Beacon Nodes */}
+          {NODES.map((node) => {
+            const [nx, ny] = iso(node.x, 0, 2);
+            const isSelected = node.id === stage;
+            return (
+              <g
+                key={node.id}
+                onClick={() => handleSelect(node.id)}
+                role="button"
+                tabIndex={0}
+                aria-label={`Select ${node.label} stage`}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleSelect(node.id);
+                  }
+                }}
+                className="cursor-pointer outline-none"
+              >
+                {isSelected && !reduceMotion ? (
+                  <motion.circle
+                    key={`${node.id}-ring`}
+                    cx={nx}
+                    cy={ny}
+                    r={6}
+                    fill="none"
+                    stroke={signal}
+                    strokeWidth="2"
+                    initial={{ r: 5, opacity: 0.9 }}
+                    animate={{ r: 18, opacity: 0 }}
+                    transition={{ duration: 0.9, ease: "easeOut" }}
+                  />
+                ) : null}
+                <circle
+                  cx={nx}
+                  cy={ny}
+                  r={isSelected ? 5.5 : 4}
+                  fill={isSelected ? signal : isOps ? "#092B39" : "#FFFFFF"}
+                  stroke={accent}
+                  strokeWidth="1.8"
+                />
+              </g>
+            );
+          })}
+
+          {/* Sliding Mini Isometric Locomotive */}
+          <motion.g
+            initial={false}
+            animate={{ x: locoX, y: locoY }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 240, damping: 24 }
+            }
+            className="pointer-events-none"
+          >
+            {/* Subtle headlight glow */}
+            <polygon points="10,-6 32,-16 32,-2" fill={isOps ? "#7DDDD6" : "#FDE68A"} opacity="0.32" />
+            {/* Isometric loco body */}
+            <polygon points="-14,-2 4,-11 16,-5 -2,4" fill={isOps ? "#1D5E70" : "#FFFFFF"} stroke={accent} strokeWidth="1.3" />
+            <polygon points="-14,-2 -2,4 -2,11 -14,5" fill={isOps ? "#124250" : "#DDF3F8"} stroke={accent} strokeWidth="1.1" />
+            <polygon points="-2,4 16,-5 16,2 -2,11" fill={isOps ? "#0B2C36" : "#BEDEE6"} stroke={accent} strokeWidth="1.1" />
+          </motion.g>
+        </svg>
       </div>
 
       {/* 3 clean selector buttons */}

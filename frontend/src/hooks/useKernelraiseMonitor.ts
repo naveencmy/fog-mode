@@ -11,6 +11,7 @@ import {
   type BackendTripSummary,
 } from "@/api/kernelraise";
 import { normalizeMobilityLevel } from "@/api/validators";
+import type { SavedJourneyRecord } from "@/components/radar/MonitoredJourneysHub";
 import type {
   CreateTripPayload,
   FallbackOption,
@@ -22,12 +23,60 @@ import type {
 } from "@/types/api";
 
 const POLL_INTERVAL_MS = 30_000;
+const SAVED_JOURNEYS_STORAGE_KEY = "kernelraise_saved_journeys_v1";
+
+function loadSavedJourneysFromStorage(): SavedJourneyRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_JOURNEYS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SavedJourneyRecord =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as SavedJourneyRecord).tripId === "string" &&
+        typeof (item as SavedJourneyRecord).train1No === "string" &&
+        typeof (item as SavedJourneyRecord).train2No === "string" &&
+        typeof (item as SavedJourneyRecord).stationCode === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedJourneysToStorage(items: SavedJourneyRecord[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SAVED_JOURNEYS_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore quota or storage restriction errors.
+  }
+}
+
+function mergeJourneysById(
+  existing: SavedJourneyRecord[],
+  incoming: SavedJourneyRecord[],
+): SavedJourneyRecord[] {
+  const byId = new Map<string, SavedJourneyRecord>();
+  for (const item of existing) {
+    byId.set(item.tripId, item);
+  }
+  for (const item of incoming) {
+    const prev = byId.get(item.tripId);
+    byId.set(item.tripId, prev ? { ...prev, ...item } : item);
+  }
+  return Array.from(byId.values());
+}
 
 export interface MonitorState {
   trip: TripRecord | null;
   risk: RiskAssessment | null;
   fallbacks: FallbackOption[];
   trips: BackendTripSummary[];
+  savedJourneys: SavedJourneyRecord[];
+  recheckingId: string | null;
   stations: BackendStationSummary[];
   secretsLoaded: boolean | null;
   isLoadingCatalog: boolean;
@@ -45,7 +94,11 @@ export interface MonitorState {
 }
 
 function isAbortError(err: unknown): boolean {
-  return err instanceof DOMException && err.name === "AbortError";
+  return (
+    err === "superseded" ||
+    (err instanceof DOMException && err.name === "AbortError") ||
+    (err instanceof Error && err.name === "AbortError")
+  );
 }
 
 function toMessage(err: unknown): string {
@@ -68,6 +121,8 @@ export function useKernelraiseMonitor(autoPollEnabled: boolean) {
     risk: null,
     fallbacks: [],
     trips: [],
+    savedJourneys: loadSavedJourneysFromStorage(),
+    recheckingId: null,
     stations: [],
     secretsLoaded: null,
     isLoadingCatalog: false,
@@ -128,23 +183,51 @@ export function useKernelraiseMonitor(autoPollEnabled: boolean) {
         activeLambdaPayloadRef.current = baselinePayload;
 
         const nextRaw = createRawSnapshot(snapshot.rawRequest, snapshot.rawResponse);
-
-        setState((prev) => ({
-          ...prev,
-          trip: snapshot.trip,
-          risk: snapshot.risk,
-          fallbacks: snapshot.fallbacks,
-          initialTripPayload: baselinePayload,
-          lastLatencyMs: snapshot.latencyMs ?? null,
-          lastRawSnapshot: nextRaw,
-          previousRawSnapshot: null,
-          isSubmittingTrip: false,
-          isLoadingRisk: false,
-          isRefreshing: false,
+        const savedRecord: SavedJourneyRecord = {
+          tripId: snapshot.trip.trip_id,
+          train1No: snapshot.trip.train_1,
+          train2No: snapshot.trip.train_2,
+          stationCode: snapshot.trip.interchange_station,
+          fromPlatform: snapshot.trip.from_platform ?? payload.fromPlatform,
+          toPlatform: snapshot.trip.to_platform ?? payload.toPlatform,
+          estimatedArrival:
+            snapshot.trip.scheduled_arrival ?? payload.estimatedArrival ?? payload.scheduled_arrival,
+          scheduledDeparture:
+            snapshot.trip.scheduled_departure ??
+            payload.scheduledDeparture ??
+            payload.scheduled_departure,
+          mobility: baselinePayload.mobility,
+          recentSpeedsKmh: baselinePayload.recentSpeedsKmh,
+          inFogCorridor: baselinePayload.inFogCorridor,
+          currentHourIst: baselinePayload.currentHourIst,
+          status: snapshot.risk.status,
+          effectiveBufferMins: snapshot.risk.remaining_buffer_min,
+          journeyDate: payload.journey_date ?? snapshot.trip.journey_date ?? undefined,
+          updatedAt: snapshot.risk.last_updated_at || new Date().toISOString(),
           isStale: false,
-          submitError: null,
-          radarError: null,
-        }));
+        };
+
+        setState((prev) => {
+          const nextSaved = mergeJourneysById(prev.savedJourneys, [savedRecord]);
+          persistSavedJourneysToStorage(nextSaved);
+          return {
+            ...prev,
+            trip: snapshot.trip,
+            risk: snapshot.risk,
+            fallbacks: snapshot.fallbacks,
+            savedJourneys: nextSaved,
+            initialTripPayload: baselinePayload,
+            lastLatencyMs: snapshot.latencyMs ?? null,
+            lastRawSnapshot: nextRaw,
+            previousRawSnapshot: null,
+            isSubmittingTrip: false,
+            isLoadingRisk: false,
+            isRefreshing: false,
+            isStale: false,
+            submitError: null,
+            radarError: null,
+          };
+        });
         return true;
       } catch (err) {
         if (isAbortError(err) || seq !== seqRef.current) return false;
@@ -297,16 +380,29 @@ export function useKernelraiseMonitor(autoPollEnabled: boolean) {
         fetchTripsCatalog(signal),
         fetchStationsCatalog(signal),
       ]);
-      setState((prev) => ({
-        ...prev,
-        trips: tripsRes.trips,
-        stations: stationsRes.stations,
-        secretsLoaded: tripsRes.secretsLoaded ?? stationsRes.secretsLoaded ?? null,
-        isLoadingCatalog: false,
-        catalogError: null,
-      }));
+      setState((prev) => {
+        const syncedFromBackend: SavedJourneyRecord[] = tripsRes.trips.map((t) => ({
+          ...t,
+          updatedAt: new Date().toISOString(),
+          isStale: false,
+        }));
+        const nextSaved = mergeJourneysById(prev.savedJourneys, syncedFromBackend);
+        persistSavedJourneysToStorage(nextSaved);
+        return {
+          ...prev,
+          trips: tripsRes.trips,
+          savedJourneys: nextSaved,
+          stations: stationsRes.stations,
+          secretsLoaded: tripsRes.secretsLoaded ?? stationsRes.secretsLoaded ?? null,
+          isLoadingCatalog: false,
+          catalogError: null,
+        };
+      });
     } catch (err) {
-      if (isAbortError(err)) return;
+      if (isAbortError(err)) {
+        setState((prev) => ({ ...prev, isLoadingCatalog: false }));
+        return;
+      }
       setState((prev) => ({
         ...prev,
         isLoadingCatalog: false,
@@ -419,12 +515,110 @@ export function useKernelraiseMonitor(autoPollEnabled: boolean) {
     [cancelPending],
   );
 
+  const removeSavedJourney = useCallback((tripId: string) => {
+    setState((prev) => {
+      const nextSaved = prev.savedJourneys.filter((j) => j.tripId !== tripId);
+      persistSavedJourneysToStorage(nextSaved);
+      const removingActive = prev.trip?.trip_id === tripId;
+      if (removingActive) {
+        activeTripIdRef.current = null;
+      }
+      return {
+        ...prev,
+        savedJourneys: nextSaved,
+        trip: removingActive ? null : prev.trip,
+        risk: removingActive ? null : prev.risk,
+      };
+    });
+  }, []);
+
+  const clearActiveTrip = useCallback(() => {
+    activeTripIdRef.current = null;
+    setState((prev) => ({
+      ...prev,
+      trip: null,
+      risk: null,
+      radarError: null,
+      isLoadingRisk: false,
+    }));
+  }, []);
+
+  const recheckJourney = useCallback(async (journey: SavedJourneyRecord): Promise<void> => {
+    setState((prev) => ({ ...prev, recheckingId: journey.tripId }));
+    try {
+      const normalizedMobility = normalizeMobilityLevel(journey.mobility);
+      const hasKeys =
+        Boolean(journey.tripId) &&
+        Boolean(journey.train1No) &&
+        Boolean(journey.train2No) &&
+        Boolean(journey.stationCode) &&
+        typeof journey.fromPlatform === "number" &&
+        typeof journey.toPlatform === "number" &&
+        Boolean(journey.estimatedArrival) &&
+        Boolean(journey.scheduledDeparture) &&
+        Array.isArray(journey.recentSpeedsKmh) &&
+        typeof journey.inFogCorridor === "boolean" &&
+        typeof journey.currentHourIst === "number";
+
+      const target = hasKeys
+        ? buildLambdaTripPayload({
+            trip_id: journey.tripId,
+            train_1: journey.train1No,
+            train_2: journey.train2No,
+            interchange_station: journey.stationCode,
+            mobility_level: normalizedMobility,
+            fromPlatform: journey.fromPlatform,
+            toPlatform: journey.toPlatform,
+            estimatedArrival: journey.estimatedArrival,
+            scheduledDeparture: journey.scheduledDeparture,
+            recentSpeedsKmh: journey.recentSpeedsKmh,
+            inFogCorridor: journey.inFogCorridor,
+            currentHourIst: journey.currentHourIst,
+          })
+        : journey.tripId;
+
+      const snapshot = await fetchDashboardSnapshot(target);
+      setState((prev) => {
+        const nextSaved = mergeJourneysById(prev.savedJourneys, [
+          {
+            ...journey,
+            status: snapshot.risk.status,
+            effectiveBufferMins: snapshot.risk.remaining_buffer_min,
+            updatedAt: snapshot.risk.last_updated_at || new Date().toISOString(),
+            isStale: false,
+          },
+        ]);
+        persistSavedJourneysToStorage(nextSaved);
+        return {
+          ...prev,
+          savedJourneys: nextSaved,
+          recheckingId: null,
+        };
+      });
+    } catch {
+      setState((prev) => {
+        const nextSaved = mergeJourneysById(prev.savedJourneys, [
+          { ...journey, isStale: true },
+        ]);
+        persistSavedJourneysToStorage(nextSaved);
+        return {
+          ...prev,
+          savedJourneys: nextSaved,
+          recheckingId: null,
+        };
+      });
+    }
+  }, []);
+
   return {
     ...state,
     submitTrip,
     refreshRisk,
     refreshCatalog,
     selectTripById,
+    removeSavedJourney,
+    clearActiveTrip,
+    recheckJourney,
     applySimulation,
     resetScenario,
   };

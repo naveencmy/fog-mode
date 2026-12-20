@@ -85,10 +85,10 @@ export function TrainSpeedometer({
       aria-valuemax={maxKmh}
       aria-valuenow={hasVelocity ? Math.round(clamped) : undefined}
       aria-valuetext={hasVelocity ? `${Math.round(clamped)} kilometers per hour` : "Velocity not supplied"}
-      className={cn("flex flex-col items-center", className)}
+      className={cn("flex w-full max-w-full flex-col items-center justify-center overflow-hidden", className)}
     >
-      <div className="relative flex w-full max-w-[232px] flex-col items-center">
-        <svg viewBox="0 0 220 144" className="block w-full overflow-visible" aria-hidden="true">
+      <div className="relative mx-auto flex w-full max-w-[240px] flex-col items-center justify-center">
+        <svg viewBox="0 0 220 144" className="block h-auto w-full max-w-[240px] overflow-visible" aria-hidden="true">
           {/* Base dial arc */}
           <path
             d={arcPath(START_DEG, END_DEG, R)}

@@ -63,14 +63,14 @@ export function BackendSettingsDialog({
           <DialogDescription>
             {isOps ? (
               <>
-                Configure the public Kernelraise API Gateway base URL (or set{" "}
+                Configure the public API Gateway base URL (or set{" "}
                 <code className="rounded border border-[var(--border)] bg-[var(--surface-mist)] px-1.5 py-0.5 font-mono text-xs text-[var(--text)]">
                   VITE_API_BASE_URL
                 </code>{" "}
                 in Amplify environment variables). Never enter AWS credentials here.
               </>
             ) : (
-              "Enter the Kernelraise service URL to activate live monitoring."
+              "Enter the service URL to activate live monitoring."
             )}
           </DialogDescription>
         </DialogHeader>

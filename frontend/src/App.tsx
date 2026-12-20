@@ -1,17 +1,35 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { getApiBaseUrl } from "@/api/client";
 import { DemoControlDrawer } from "@/components/demo/DemoControlDrawer";
 import { FallbackPanel } from "@/components/fallback/FallbackPanel";
-import { OverviewScreen } from "@/components/overview/OverviewScreen";
-import { LiveFogRadarScreen } from "@/components/radar/LiveFogRadarScreen";
 import { AppShell, type AppRoute } from "@/components/shell/AppShell";
 import { BackendSettingsDialog } from "@/components/shell/BackendSettingsDialog";
-import { TripSetupScreen } from "@/components/trip/TripSetupScreen";
 import MetroHero from "@/components/ui/scroll-locked-video-hero";
 import { AppModeProvider, useAppMode } from "@/context/AppModeContext";
 import { useKernelraiseMonitor } from "@/hooks/useKernelraiseMonitor";
 import type { CreateTripPayload, SimulateDelayPayload } from "@/types/api";
+
+const OverviewScreen = lazy(() =>
+  import("@/components/overview/OverviewScreen").then((m) => ({
+    default: m.OverviewScreen,
+  })),
+);
+const LiveFogRadarScreen = lazy(() =>
+  import("@/components/radar/LiveFogRadarScreen").then((m) => ({
+    default: m.LiveFogRadarScreen,
+  })),
+);
+const TripSetupScreen = lazy(() =>
+  import("@/components/trip/TripSetupScreen").then((m) => ({
+    default: m.TripSetupScreen,
+  })),
+);
+const AboutAndTermsScreen = lazy(() =>
+  import("@/components/legal/AboutAndTermsScreen").then((m) => ({
+    default: m.AboutAndTermsScreen,
+  })),
+);
 
 function AppContent() {
   const [showIntro, setShowIntro] = useState(true);
@@ -112,12 +130,20 @@ function AppContent() {
         onOpenDemoControl={handleOpenDemoControl}
         onOpenConnectionSettings={handleOpenConnectionSettings}
       >
+        <Suspense
+          fallback={
+            <div className="flex min-h-[240px] items-center justify-center text-sm text-[var(--text-muted)]">
+              Loading view…
+            </div>
+          }
+        >
         {route === "overview" ? (
           <OverviewScreen
             trips={monitor.trips}
             stations={monitor.stations}
             isLoadingCatalog={monitor.isLoadingCatalog}
             catalogError={monitor.catalogError}
+            onRetryCatalog={() => void monitor.refreshCatalog()}
             hasApiBaseUrl={Boolean(apiBaseUrl)}
             onGoToJourney={() => setRoute("journey")}
             onGoToRadar={() => setRoute("radar")}
@@ -140,11 +166,17 @@ function AppContent() {
             isLoadingCatalog={monitor.isLoadingCatalog}
             catalogError={monitor.catalogError}
           />
+        ) : route === "about" ? (
+          <AboutAndTermsScreen onBack={() => setRoute("overview")} />
         ) : (
           <LiveFogRadarScreen
             trip={monitor.trip}
             risk={monitor.risk}
             trips={monitor.trips}
+            savedJourneys={monitor.savedJourneys}
+            isLoadingCatalog={monitor.isLoadingCatalog}
+            catalogError={monitor.catalogError}
+            recheckingId={monitor.recheckingId}
             stations={monitor.stations}
             isLoading={monitor.isLoadingRisk}
             isRefreshing={monitor.isRefreshing}
@@ -156,8 +188,12 @@ function AppContent() {
             previousRawSnapshot={monitor.previousRawSnapshot}
             onRefresh={() => void monitor.refreshRisk()}
             onSelectTrip={(t) => void monitor.selectTripById(t)}
+            onRecheckJourney={(j) => void monitor.recheckJourney(j)}
+            onRemoveJourney={monitor.removeSavedJourney}
+            onShowHub={monitor.clearActiveTrip}
             onGoToSetup={() => setRoute("journey")}
             onOpenDemoControl={handleOpenDemoControl}
+            onOpenAboutTerms={() => setRoute("about")}
             fallbackSection={
               monitor.trip && monitor.risk ? (
                 <FallbackPanel
@@ -169,6 +205,7 @@ function AppContent() {
             }
           />
         )}
+        </Suspense>
 
         {isOps ? (
           <DemoControlDrawer

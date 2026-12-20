@@ -117,6 +117,9 @@ export function buildLambdaTripPayload(payload: CreateTripPayload): LambdaTripPa
     recentSpeedsKmh,
     inFogCorridor,
     currentHourIst,
+    ...(payload.stationName ? { stationName: payload.stationName } : {}),
+    ...(typeof payload.lat === "number" && Number.isFinite(payload.lat) ? { lat: payload.lat } : {}),
+    ...(typeof payload.lon === "number" && Number.isFinite(payload.lon) ? { lon: payload.lon } : {}),
     ...(typeof payload.forceAlert === "boolean" ? { forceAlert: payload.forceAlert } : {}),
     ...(Array.isArray(payload.train1Route) ? { train1Route: payload.train1Route } : {}),
     ...(Array.isArray(payload.train2Route) ? { train2Route: payload.train2Route } : {}),
@@ -443,6 +446,7 @@ export interface BackendTripSummary {
   status?: "SAFE" | "AT_RISK" | "CRITICAL";
   riskScore?: number;
   effectiveBufferMins?: number;
+  fallback?: { trainNo: string; name?: string; departure?: string; platform?: number } | null;
   updatedAt?: string;
 }
 
@@ -469,11 +473,13 @@ function isBackendTripSummary(value: unknown): value is BackendTripSummary {
 }
 
 function isBackendStationSummary(value: unknown): value is BackendStationSummary {
-  return (
-    isRecord(value) &&
-    typeof value.stationCode === "string" &&
-    typeof value.stationName === "string"
-  );
+  if (!isRecord(value) || typeof value.stationCode !== "string") return false;
+  if (typeof value.stationName === "string") return true;
+  if (typeof value.name === "string") {
+    value.stationName = value.name;
+    return true;
+  }
+  return false;
 }
 
 function parseCatalogList<T>(
@@ -666,8 +672,12 @@ export async function resolveJourney(
       latencyMs: meta.latencyMs,
     };
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw err;
+    if (
+      err === "superseded" ||
+      (err instanceof DOMException && err.name === "AbortError") ||
+      (err instanceof Error && err.name === "AbortError")
+    ) {
+      throw err instanceof Error ? err : new DOMException(String(err), "AbortError");
     }
     if (err instanceof ApiTimeoutError) {
       if (import.meta.env.DEV) {

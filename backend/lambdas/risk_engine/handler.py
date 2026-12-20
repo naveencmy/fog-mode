@@ -21,6 +21,7 @@ try:
         fetch_live_train_status,
         resolve_journey_live,
     )
+    from .recovery import build_recovery_snapshot, evaluate_feed_confidence
     from .secrets_client import (
         SecretsManagerError,
         get_secrets,
@@ -35,6 +36,7 @@ except ImportError:
         fetch_live_train_status,
         resolve_journey_live,
     )
+    from recovery import build_recovery_snapshot, evaluate_feed_confidence
     from secrets_client import (
         SecretsManagerError,
         get_secrets,
@@ -54,6 +56,10 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
+
+_SNAPSHOT_CACHE: dict[str, dict[str, Any]] = {}
+_IDEMPOTENCY_CACHE: dict[str, str] = {}
+_MAX_SNAPSHOT_CACHE = 256
 
 CORS_HEADERS: dict[str, str] = {
     "Content-Type": "application/json",
@@ -396,6 +402,49 @@ def _handle_api_gateway(
             is_trips_route = normalized_path is not None and normalized_path.endswith("/trips")
             is_stations_route = normalized_path is not None and normalized_path.endswith("/stations")
             is_live_train_route = normalized_path is not None and normalized_path.endswith("/live-train")
+            is_health_feeds_route = normalized_path is not None and normalized_path.endswith("/v1/health/feeds")
+            is_snapshot_route = normalized_path is not None and "/v1/snapshots/" in normalized_path
+
+            if is_health_feeds_route:
+                freshness_ms = 0
+                band = evaluate_feed_confidence(freshness_ms)
+                return _http_response(
+                    200,
+                    {
+                        "status": "ok",
+                        "confidence_band": band,
+                        "data_freshness_ms": freshness_ms,
+                        "feeds": {
+                            "weather": "open-meteo",
+                            "rail": "configured-adapter",
+                        },
+                    },
+                )
+
+            if is_snapshot_route:
+                assert normalized_path is not None
+                snap_id = normalized_path.rsplit("/v1/snapshots/", 1)[-1].strip()
+                snap = _SNAPSHOT_CACHE.get(snap_id)
+                if snap is None:
+                    return _http_response(404, {"error": f"Snapshot not found: {snap_id}"})
+                headers = event.get("headers") or {}
+                if_none_match = ""
+                if isinstance(headers, Mapping):
+                    for k, v in headers.items():
+                        if str(k).lower() == "if-none-match" and isinstance(v, str):
+                            if_none_match = v.strip().strip('"')
+                if if_none_match and if_none_match == snap_id:
+                    return {
+                        "statusCode": 304,
+                        "headers": {**CORS_HEADERS, "ETag": f'"{snap_id}"'},
+                        "body": "",
+                    }
+                return {
+                    "statusCode": 200,
+                    "headers": {**CORS_HEADERS, "ETag": f'"{snap_id}"'},
+                    "body": json.dumps(snap, default=str),
+                }
+
             if not is_trips_route and not is_stations_route and not is_live_train_route:
                 return _http_response(404, {"error": "Route not found"})
 
@@ -458,10 +507,18 @@ def _handle_api_gateway(
                 )
 
             stations = _scan_all_items(dynamodb.Table(stations_table_name))
+            normalized_stations = [
+                {
+                    **s,
+                    "stationName": s.get("stationName") or s.get("name") or s.get("stationCode", ""),
+                }
+                for s in stations
+                if isinstance(s, dict) and s.get("stationCode")
+            ]
             return _http_response(
                 200,
                 {
-                    "stations": stations,
+                    "stations": normalized_stations,
                     "secretsLoaded": True,
                     "secretsSource": secrets_source,
                 },
@@ -471,13 +528,57 @@ def _handle_api_gateway(
             return _http_response(405, {"error": "Method not allowed; expected GET or POST"})
 
         is_resolve_journey = normalized_path is not None and normalized_path.endswith("/resolve-journey")
-        if normalized_path is not None and not normalized_path.endswith("/evaluate-trip") and not is_resolve_journey:
+        is_recovery_suggestions = normalized_path is not None and normalized_path.endswith("/v1/suggestions/recovery")
+        if (
+            normalized_path is not None
+            and not normalized_path.endswith("/evaluate-trip")
+            and not is_resolve_journey
+            and not is_recovery_suggestions
+        ):
             return _http_response(404, {"error": "Route not found"})
 
         payload, err_resp = _parse_api_body(event)
         if err_resp is not None or payload is None:
             assert err_resp is not None
             return err_resp
+
+        if is_recovery_suggestions:
+            headers = event.get("headers") or {}
+            idem_key = ""
+            if isinstance(headers, Mapping):
+                for k, v in headers.items():
+                    if str(k).lower() == "idempotency-key" and isinstance(v, str):
+                        idem_key = v.strip()
+            if idem_key and idem_key in _IDEMPOTENCY_CACHE:
+                existing_id = _IDEMPOTENCY_CACHE[idem_key]
+                existing_snap = _SNAPSHOT_CACHE.get(existing_id)
+                if existing_snap is not None:
+                    return {
+                        "statusCode": 200,
+                        "headers": {**CORS_HEADERS, "ETag": f'"{existing_id}"'},
+                        "body": json.dumps(existing_snap, default=str),
+                    }
+            freshness_ms = int(payload.get("dataFreshnessMs") or 0)
+            coverage = float(payload.get("coverage") if payload.get("coverage") is not None else 1.0)
+            missing_core = bool(payload.get("missingCore", False))
+            snapshot = build_recovery_snapshot(
+                payload,
+                data_freshness_ms=freshness_ms,
+                coverage=coverage,
+                missing_core=missing_core,
+            )
+            snap_id = snapshot["snapshot_id"]
+            if len(_SNAPSHOT_CACHE) >= _MAX_SNAPSHOT_CACHE:
+                _SNAPSHOT_CACHE.clear()
+                _IDEMPOTENCY_CACHE.clear()
+            _SNAPSHOT_CACHE[snap_id] = snapshot
+            if idem_key:
+                _IDEMPOTENCY_CACHE[idem_key] = snap_id
+            return {
+                "statusCode": 200,
+                "headers": {**CORS_HEADERS, "ETag": f'"{snap_id}"'},
+                "body": json.dumps(snapshot, default=str),
+            }
 
         if is_resolve_journey:
             train1_q = str(payload.get("train1Query") or payload.get("train1No") or "").strip()
@@ -571,7 +672,13 @@ def _handle_api_gateway(
         else:
             previous_status = None
             if not all(key in overrides for key in _TRIP_IDENTITY_KEYS):
-                return _http_response(404, {"error": f"Trip '{trip_id}' not found"})
+                return _http_response(
+                    404,
+                    {
+                        "error": f"Trip '{trip_id}' not found",
+                        "errorCode": "TRIP_NOT_FOUND",
+                    },
+                )
             trip_to_eval = overrides
 
         station_code = trip_to_eval.get("stationCode")
@@ -579,15 +686,55 @@ def _handle_api_gateway(
             return _http_response(
                 400, {"error": "stationCode must be a non-empty string"}
             )
+        station_code = station_code.strip().upper()
+        trip_to_eval["stationCode"] = station_code
 
         station_item = stations_table.get_item(
             Key={"stationCode": station_code}
         ).get("Item")
         if station_item is None:
-            return _http_response(
-                404, {"error": f"Station '{station_code}' not found"}
-            )
-        station_data = from_dynamodb(station_item)
+            raw_lat = trip_to_eval.get("lat") if trip_to_eval.get("lat") is not None else trip_to_eval.get("stationLat")
+            raw_lon = trip_to_eval.get("lon") if trip_to_eval.get("lon") is not None else trip_to_eval.get("stationLon")
+            try:
+                lat_val = float(raw_lat) if raw_lat is not None else None
+                lon_val = float(raw_lon) if raw_lon is not None else None
+            except (TypeError, ValueError):
+                lat_val = None
+                lon_val = None
+
+            if (
+                lat_val is not None
+                and lon_val is not None
+                and math.isfinite(lat_val)
+                and math.isfinite(lon_val)
+            ):
+                station_name = str(trip_to_eval.get("stationName") or station_code).strip() or station_code
+                station_data = {
+                    "stationCode": station_code,
+                    "stationName": station_name,
+                    "name": station_name,
+                    "lat": lat_val,
+                    "lon": lon_val,
+                    "defaultTransferMins": 8,
+                    "transferMatrix": {},
+                    "fallbacks": [],
+                }
+                try:
+                    stations_table.put_item(Item=to_dynamodb(station_data))
+                except Exception:
+                    logger.debug("Optional StationsTable upsert skipped for %s", station_code)
+            else:
+                return _http_response(
+                    404,
+                    {
+                        "error": f"Station '{station_code}' not found",
+                        "errorCode": "STATION_NOT_FOUND",
+                    },
+                )
+        else:
+            station_data = from_dynamodb(station_item)
+            station_data.setdefault("transferMatrix", {})
+            station_data.setdefault("fallbacks", [])
 
         source_val = payload.get("source")
         is_sim_override = (

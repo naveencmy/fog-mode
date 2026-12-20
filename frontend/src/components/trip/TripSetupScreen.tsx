@@ -8,7 +8,7 @@ import {
   TrainFront,
   WifiOff,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { COMMUTER_OFFLINE_MESSAGE } from "@/api/client";
 import { MobilitySelector } from "@/components/trip/MobilitySelector";
 import { Button } from "@/components/ui/button";
@@ -78,6 +78,7 @@ export function TripSetupScreen({
   const [offlineSubmitError, setOfflineSubmitError] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [resolved, setResolved] = useState<ResolveJourneySuccess | null>(null);
+  const resolveSeqRef = useRef(0);
   const [resolveLatencyMs, setResolveLatencyMs] = useState<number | null>(null);
   const [assistantState, setAssistantState] = useState<{
     tone: "neutral" | "success" | "error";
@@ -110,12 +111,40 @@ export function TripSetupScreen({
   useEffect(() => {
     const t1 = train1.trim();
     const t2 = train2.trim();
-    if (!t1 || !t2 || !journeyDate) {
+    const isValidTrainQuery = (q: string) => {
+      if (q.length < 3) return false;
+      if (/^\d+$/.test(q)) return q.length >= 4 && q.length <= 5;
+      return true;
+    };
+    const isValidIsoDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+    if (!t1 || !t2) {
+      setResolving(false);
       setResolved(null);
       setAssistantState(null);
       return;
     }
+    if (!isValidTrainQuery(t1) || !isValidTrainQuery(t2)) {
+      setResolving(false);
+      setResolved(null);
+      setAssistantState({
+        tone: "neutral",
+        message: "Enter a 4–5 digit train number or full train name for both legs.",
+      });
+      return;
+    }
+    if (!isValidIsoDate(journeyDate)) {
+      setResolving(false);
+      setResolved(null);
+      setAssistantState({
+        tone: "error",
+        errorCode: "INVALID_DATE",
+        message: "Please select a valid journey date (YYYY-MM-DD).",
+      });
+      return;
+    }
     if (t1.toLowerCase() === t2.toLowerCase()) {
+      setResolving(false);
       setResolved(null);
       setAssistantState({
         tone: "error",
@@ -126,6 +155,7 @@ export function TripSetupScreen({
       return;
     }
     if (!hasApiBaseUrl) {
+      setResolving(false);
       setResolved(null);
       setAssistantState({
         tone: "error",
@@ -136,6 +166,7 @@ export function TripSetupScreen({
       return;
     }
 
+    const seq = ++resolveSeqRef.current;
     const controller = new AbortController();
     setResolving(true);
     setResolved(null);
@@ -149,42 +180,59 @@ export function TripSetupScreen({
       message: `Checking live routes and winter visibility for Train ${t1} and Train ${t2}...`,
     });
 
-    void resolveJourney(
-      {
-        train1Query: t1,
-        train2Query: t2,
-        journeyDate,
-        mobility,
-      },
-      controller.signal,
-    ).then((res) => {
-      if (controller.signal.aborted) return;
-      setResolving(false);
-      setResolveLatencyMs(res.latencyMs);
-      if (res.ok) {
-        setResolved(res.data);
-        setStation(res.data.stationCode);
-        setScheduledArrival(format24h(res.data.estimatedArrival));
-        setScheduledDeparture(format24h(res.data.scheduledDeparture));
-        setLiveFromPlatform(res.data.fromPlatform);
-        setLiveToPlatform(res.data.toPlatform);
-        setLiveSpeeds(res.data.recentSpeedsKmh);
-        setLiveInFog(res.data.inFogCorridor);
-        setAssistantState({
-          tone: "success",
-          message: res.data.assistantMessage,
+    const timerId = window.setTimeout(() => {
+      void resolveJourney(
+        {
+          train1Query: t1,
+          train2Query: t2,
+          journeyDate,
+          mobility,
+        },
+        controller.signal,
+      )
+        .then((res) => {
+          if (controller.signal.aborted || seq !== resolveSeqRef.current) return;
+          setResolving(false);
+          setResolveLatencyMs(res.latencyMs);
+          if (res.ok) {
+            setResolved(res.data);
+            setStation(res.data.stationCode);
+            setScheduledArrival(format24h(res.data.estimatedArrival));
+            setScheduledDeparture(format24h(res.data.scheduledDeparture));
+            setLiveFromPlatform(res.data.fromPlatform);
+            setLiveToPlatform(res.data.toPlatform);
+            setLiveSpeeds(res.data.recentSpeedsKmh);
+            setLiveInFog(res.data.inFogCorridor);
+            setAssistantState({
+              tone: "success",
+              message: res.data.assistantMessage,
+            });
+          } else {
+            setResolved(null);
+            setAssistantState({
+              tone: "error",
+              errorCode: res.errorCode,
+              message: res.message,
+            });
+          }
+        })
+        .catch((err: unknown) => {
+          if (
+            controller.signal.aborted ||
+            seq !== resolveSeqRef.current ||
+            err === "superseded" ||
+            (err instanceof Error && err.name === "AbortError")
+          ) {
+            return;
+          }
+          setResolving(false);
         });
-      } else {
-        setResolved(null);
-        setAssistantState({
-          tone: "error",
-          errorCode: res.errorCode,
-          message: res.message,
-        });
-      }
-    });
+    }, 400);
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timerId);
+      controller.abort("superseded");
+    };
   }, [train1, train2, journeyDate, mobility, hasApiBaseUrl]);
 
   const train1Options = useMemo(
@@ -261,6 +309,9 @@ export function TripSetupScreen({
       train_1: train1.trim(),
       train_2: train2.trim(),
       interchange_station: resolved.stationCode,
+      stationName: resolved.stationName ?? undefined,
+      lat: resolved.lat ?? undefined,
+      lon: resolved.lon ?? undefined,
       mobility_level: mobility,
       journey_date: journeyDate,
       scheduled_arrival: effectiveArrival,
@@ -276,7 +327,7 @@ export function TripSetupScreen({
   };
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4">
+    <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-4">
       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-semibold tracking-wide text-[var(--action)]">
@@ -320,7 +371,7 @@ export function TripSetupScreen({
       ) : null}
 
       {/* Modern Boarding Pass Composer */}
-      <div className="rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--kr-shadow-card)]">
+      <div className="w-full min-w-0 max-w-full overflow-hidden rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--kr-shadow-card)]">
         {/* Soft --surface-mist Boarding-Pass Header Strip */}
         <div className="flex flex-col gap-4 rounded-t-[calc(var(--kr-radius-card)-1px)] border-b border-[var(--border)] bg-[var(--surface-mist)] px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -377,9 +428,9 @@ export function TripSetupScreen({
         </div>
 
         {/* Crisp --surface Body & Sticky Bottom Summary Bar */}
-        <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col">
-          <div className="flex flex-col gap-5 p-5">
-            <div className="grid gap-4 md:grid-cols-3">
+        <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex min-w-0 w-full flex-col">
+          <div className="flex min-w-0 w-full flex-col gap-5 p-4 sm:p-5">
+            <div className="grid min-w-0 w-full gap-4 md:grid-cols-3">
               <Combobox
                 id="train-1-select"
                 label="Inbound Train (Train 1)"
@@ -408,14 +459,14 @@ export function TripSetupScreen({
                 icon={<TrainFront className="h-4 w-4" aria-hidden="true" />}
               />
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 w-full flex-col gap-1.5">
                 <label
                   htmlFor="journey-date"
                   className="text-xs font-semibold tracking-wide text-[var(--text-muted)]"
                 >
                   Journey Date
                 </label>
-                <div className="relative flex items-center">
+                <div className="relative flex min-w-0 w-full items-center">
                   <Calendar
                     className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--text-muted)]"
                     aria-hidden="true"
@@ -430,7 +481,7 @@ export function TripSetupScreen({
                       setOfflineSubmitError(false);
                       setErrors((prev) => ({ ...prev, journeyDate: undefined }));
                     }}
-                    className="min-h-11 w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface)] pr-3.5 pl-10 font-mono text-sm text-[var(--text)] tabular-telemetry transition-colors hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
+                    className="box-border min-h-11 w-full min-w-0 max-w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface)] pr-3.5 pl-10 font-mono text-sm text-[var(--text)] tabular-telemetry transition-colors hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50"
                   />
                 </div>
                 {errors.journeyDate ? (
@@ -444,9 +495,9 @@ export function TripSetupScreen({
             {/* Auto-Populated Read-Only Transfer Preview Chips */}
             <div
               aria-label="Auto-resolved transfer details"
-              className="grid gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface-mist)]/55 p-3.5 sm:grid-cols-4"
+              className="grid min-w-0 w-full gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface-mist)]/55 p-3.5 sm:grid-cols-4"
             >
-              <div className="flex flex-col gap-0.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
+              <div className="flex min-w-0 flex-col gap-0.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
                 <span className="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">
                   <MapPin className="h-3 w-3 text-[var(--action)]" aria-hidden="true" />
                   Interchange Hub

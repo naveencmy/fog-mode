@@ -1,25 +1,28 @@
 import {
   AlertTriangle,
-  ArrowRight,
   ChevronDown,
   ChevronUp,
   CloudFog,
   Code2,
   OctagonAlert,
-  Radar,
   RefreshCw,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { RealRailMap } from "@/components/RealRailMap";
 import { DispatchDetailPanel } from "@/components/radar/DispatchDetailPanel";
 import { DispatchTrackingList, type DispatchTripSummary } from "@/components/radar/DispatchTrackingList";
 import { JourneyTimeline } from "@/components/radar/JourneyTimeline";
-import { IsometricRailDiorama } from "@/components/IsometricRailDiorama";
+import { MonitoredJourneysHub, type SavedJourneyRecord } from "@/components/radar/MonitoredJourneysHub";
 import { OpsBottomDock } from "@/components/radar/OpsBottomDock";
 import { RiskBreakdown } from "@/components/radar/RiskBreakdown";
-import { JunctionStationStory } from "@/components/three/JunctionStationStory";
+import { SuggestionDrawer } from "@/components/recovery/SuggestionDrawer";
+const JunctionStationStory = lazy(() =>
+  import("@/components/three/JunctionStationStory").then((m) => ({
+    default: m.JunctionStationStory,
+  })),
+);
 import { TrainSpeedometer } from "@/components/railway/TrainSpeedometer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +44,10 @@ export interface LiveFogRadarScreenProps {
   trip: TripRecord | null;
   risk: RiskAssessment | null;
   trips?: BackendTripSummary[];
+  savedJourneys?: SavedJourneyRecord[];
+  isLoadingCatalog?: boolean;
+  catalogError?: string | null;
+  recheckingId?: string | null;
   stations?: BackendStationSummary[];
   isLoading: boolean;
   isRefreshing: boolean;
@@ -52,8 +59,12 @@ export interface LiveFogRadarScreenProps {
   previousRawSnapshot?: RawApiSnapshot | null;
   onRefresh: () => void;
   onSelectTrip?: (trip: BackendTripSummary) => void;
+  onRecheckJourney?: (journey: SavedJourneyRecord) => void;
+  onRemoveJourney?: (tripId: string) => void;
+  onShowHub?: () => void;
   onGoToSetup: () => void;
   onOpenDemoControl: () => void;
+  onOpenAboutTerms?: () => void;
   fallbackSection?: ReactNode;
 }
 
@@ -236,6 +247,10 @@ export function LiveFogRadarScreen({
   trip,
   risk,
   trips = [],
+  savedJourneys = [],
+  isLoadingCatalog = false,
+  catalogError = null,
+  recheckingId = null,
   stations = [],
   isLoading,
   isRefreshing,
@@ -247,8 +262,12 @@ export function LiveFogRadarScreen({
   previousRawSnapshot = null,
   onRefresh,
   onSelectTrip,
+  onRecheckJourney,
+  onRemoveJourney,
+  onShowHub,
   onGoToSetup,
   onOpenDemoControl,
+  onOpenAboutTerms,
   fallbackSection,
 }: LiveFogRadarScreenProps) {
   const { isOps } = useAppMode();
@@ -275,24 +294,20 @@ export function LiveFogRadarScreen({
   }
 
   if (!trip) {
+    const hubJourneys: SavedJourneyRecord[] =
+      savedJourneys.length > 0 ? savedJourneys : trips;
     return (
-      <Card className="mx-auto max-w-2xl p-8 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface-mist)] text-[var(--action)]">
-          <Radar className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <h1 className="mt-4 font-[family-name:var(--kr-font-display)] text-2xl font-bold text-[var(--text)]">
-          No Active Journey Monitored
-        </h1>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--text-muted)]">
-          Configure a multi-leg railway itinerary in Journey to activate live fog velocity tracking, connection buffer prediction, and fallback guidance.
-        </p>
-        <div className="mt-6 flex justify-center">
-          <Button variant="primary" onClick={onGoToSetup}>
-            <span>Configure Journey</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </Card>
+      <MonitoredJourneysHub
+        journeys={hubJourneys}
+        activeTripId={null}
+        isLoadingCatalog={isLoadingCatalog}
+        catalogError={catalogError}
+        recheckingId={recheckingId}
+        onOpenJourney={(j) => onSelectTrip?.(j)}
+        onRecheckJourney={(j) => onRecheckJourney?.(j)}
+        onRemoveJourney={(id) => onRemoveJourney?.(id)}
+        onNewJourney={onGoToSetup}
+      />
     );
   }
 
@@ -380,6 +395,15 @@ export function LiveFogRadarScreen({
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
+            {onShowHub ? (
+              <button
+                type="button"
+                onClick={onShowHub}
+                className="cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--action)] hover:text-[var(--text)]"
+              >
+                ← All Journeys
+              </button>
+            ) : null}
             <span className="text-xs font-semibold tracking-wider text-[var(--action)] uppercase">
               Live Fog Radar
             </span>
@@ -558,19 +582,6 @@ export function LiveFogRadarScreen({
           />
         </section>
       </div>
-
-      {/* Unified Interactive Isometric Railway Diorama */}
-      <IsometricRailDiorama
-        train1No={trip.train_1}
-        train2No={trip.train_2}
-        interchangeCode={trip.interchange_station}
-        walkMins={risk.transfer_requirement_min}
-        bufferMins={risk.remaining_buffer_min}
-        visibilityMeters={risk.telemetry?.visibilityMeters ?? null}
-        riskStatus={risk.status}
-        mobility={trip.mobility_level}
-        fallbackTrainNo={risk.fallbacks?.[0]?.service_number ?? null}
-      />
 
       {/* 3. Top Hero Strip (Risk Gauge, Effective Buffer, Breakdown) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -835,14 +846,54 @@ export function LiveFogRadarScreen({
           rows={boardRows}
         />
 
-        <JunctionStationStory
-          train1={trip.train_1}
-          train2={trip.train_2}
-          station={trip.interchange_station}
-          status={risk.status}
-          fogVelocityKmh={risk.fog_velocity_kmh}
-          transferMinutes={risk.transfer_requirement_min}
-          fallbackTrainNo={risk.fallbacks?.[0]?.service_number ?? null}
+        <Suspense
+          fallback={
+            <div className="flex h-[320px] w-full items-center justify-center rounded-xl border border-[#C8DCE5] bg-[#DCECF8] text-xs font-medium text-[#102F46]">
+              Loading 3D Junction view…
+            </div>
+          }
+        >
+          <JunctionStationStory
+            train1={trip.train_1}
+            train2={trip.train_2}
+            station={trip.interchange_station}
+            status={risk.status}
+            fogVelocityKmh={risk.fog_velocity_kmh}
+            transferMinutes={risk.transfer_requirement_min}
+            fallbackTrainNo={risk.fallbacks?.[0]?.service_number ?? null}
+          />
+        </Suspense>
+
+        <SuggestionDrawer
+          origin={trip.interchange_station}
+          destination={trip.interchange_station}
+          visibilityMeters={risk.telemetry?.visibilityMeters ?? null}
+          walkMins={risk.transfer_requirement_min ?? 5}
+          candidates={[
+            ...(risk.status !== "CRITICAL"
+              ? [
+                  {
+                    id: `direct-${trip.train_2}`,
+                    kind: "DIRECT_TRANSFER",
+                    title: `Direct Transfer to Train ${trip.train_2} at ${trip.interchange_station}`,
+                    trainNo: trip.train_2,
+                    p50SlackMins: risk.remaining_buffer_min ?? 10,
+                    p90SlackMins: (risk.remaining_buffer_min ?? 10) - 6,
+                    hoursToDeparture: 12,
+                  },
+                ]
+              : []),
+            ...(risk.fallbacks ?? []).map((fb, idx) => ({
+              id: `fb-${fb.service_number}-${idx}`,
+              kind: "ALTERNATE_TRAIN",
+              title: `${fb.service_number} ${fb.name ?? "Express"}`,
+              trainNo: fb.service_number,
+              p50SlackMins: fb.buffer_after_arrival_mins ?? 15,
+              p90SlackMins: (fb.buffer_after_arrival_mins ?? 15) - 6,
+              hoursToDeparture: 12,
+            })),
+          ]}
+          onOpenAboutTerms={() => onOpenAboutTerms?.()}
         />
 
         <div className="grid gap-4 lg:grid-cols-3">

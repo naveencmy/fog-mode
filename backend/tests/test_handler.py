@@ -261,7 +261,7 @@ def _make_apigw_v2(
 
 def test_handler_dependency_purity_and_requirements_txt() -> None:
     tree = ast.parse(HANDLER_PATH.read_text(encoding="utf-8"))
-    allowed_roots = set(sys.stdlib_module_names) | {"boto3", "botocore", "engine", "live_data", "secrets_client", "lambdas"}
+    allowed_roots = set(sys.stdlib_module_names) | {"boto3", "botocore", "engine", "live_data", "recovery", "secrets_client", "lambdas"}
     imported_roots: set[str] = set()
 
     for node in ast.walk(tree):
@@ -269,7 +269,7 @@ def test_handler_dependency_purity_and_requirements_txt() -> None:
             for alias in node.names:
                 imported_roots.add(alias.name.split(".")[0])
         elif isinstance(node, ast.ImportFrom):
-            if node.level > 0 and node.module in ("engine", "live_data", "secrets_client", None):
+            if node.level > 0 and node.module in ("engine", "live_data", "recovery", "secrets_client", None):
                 continue
             if node.module is not None:
                 imported_roots.add(node.module.split(".")[0])

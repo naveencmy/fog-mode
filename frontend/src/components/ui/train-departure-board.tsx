@@ -71,7 +71,53 @@ export function TrainDepartureBoard({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Mobile (< 640px): Compact stacked card rows */}
+      <div className="divide-y divide-[var(--border)]/70 sm:hidden" aria-label={`${title} mobile list`}>
+        {rows.map((row, idx) => {
+          const trainCode = row.train ?? "—";
+          const routeText = row.route ?? row.destination;
+          const speedText = formatSpeed(row.speed);
+
+          return (
+            <div
+              key={`mobile-${row.time}-${trainCode}-${row.destination}-${row.gate}-${idx}`}
+              className="flex flex-col gap-1.5 px-3.5 py-3 text-sm"
+            >
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 rounded-md bg-[var(--surface-mist)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--action)] tabular-telemetry">
+                    {trainCode}
+                  </span>
+                  <span className="min-w-0 truncate font-medium text-[var(--text)]">
+                    {routeText}
+                  </span>
+                </div>
+                <span className="shrink-0 font-mono text-xs font-semibold text-[var(--text)] tabular-telemetry">
+                  {row.time}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                <div className="flex items-center gap-2.5 font-mono tabular-telemetry">
+                  <span>PF {row.gate}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{speedText}</span>
+                </div>
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide",
+                    STATUS_TONE[row.status],
+                  )}
+                >
+                  {row.status}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop / Tablet (>= 640px): Full 6-column table */}
+      <div className="hidden w-full overflow-x-auto sm:block">
         <div role="table" aria-label={title} className="min-w-[540px]">
           <div
             role="row"

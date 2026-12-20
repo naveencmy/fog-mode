@@ -5,7 +5,7 @@ services:
     ports:
       - "4566:4566"
     environment:
-      - SERVICES=s3,dynamodb,sns,lambda,events,cloudtrail,secretsmanager
+      - SERVICES=s3,dynamodb,sns,lambda,events,cloudtrail,cloudcontrol,iam,secretsmanager
       - DEBUG=0
       - PERSISTENCE=1
       - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN}

@@ -51,7 +51,7 @@ export function Combobox({
   const customCandidate = search.trim();
 
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 w-full max-w-full flex-col gap-1.5", className)}>
       {label ? (
         <label htmlFor={id} className="text-xs font-semibold tracking-wide text-[var(--text-muted)]">
           {label}
@@ -68,7 +68,7 @@ export function Combobox({
             aria-invalid={Boolean(error)}
             disabled={disabled}
             className={cn(
-              "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-[var(--surface)] px-3.5 py-2 text-left text-sm transition-colors",
+              "box-border flex min-h-11 w-full min-w-0 max-w-full cursor-pointer items-center justify-between gap-2 overflow-hidden rounded-[10px] border bg-[var(--surface)] px-3.5 py-2 text-left text-sm transition-colors",
               "hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]",
               "disabled:cursor-not-allowed disabled:opacity-50",
               error ? "border-[var(--kr-critical)]" : "border-[var(--border)]",
@@ -109,7 +109,7 @@ export function Combobox({
           <PopoverPrimitive.Content
             align="start"
             sideOffset={6}
-            className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[260px] overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--kr-shadow-elevated)]"
+            className="z-50 w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] min-w-0 overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--kr-shadow-elevated)]"
           >
             <Command
               className="flex flex-col"

@@ -90,6 +90,20 @@ export function MiniIsometricShuttle({
           role="img"
           aria-label="Mini isometric railway shuttle track"
         >
+          <defs>
+            <linearGradient id="miniSunMist" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={isOps ? "#0D3443" : "#E6F4FA"} />
+              <stop offset="100%" stopColor={isOps ? "#092B39" : "#F4FAFC"} />
+            </linearGradient>
+            <linearGradient id="miniHeadlight" x1="0" y1="0.5" x2="1" y2="0">
+              <stop offset="0%" stopColor={stage === "fallback" ? "#F59E0B" : "#FEF08A"} stopOpacity="0.6" />
+              <stop offset="100%" stopColor={stage === "fallback" ? "#F59E0B" : "#FEF08A"} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
+          {/* Soft Sun-Mist Sky & Horizon Backdrop */}
+          <rect x="0" y="0" width="420" height="130" rx="10" fill="url(#miniSunMist)" />
+
           {/* Tilted 2:1 isometric rail bed */}
           <polygon
             points={[
@@ -120,14 +134,42 @@ export function MiniIsometricShuttle({
             const [x1, y1] = iso(-155, off, 1.8);
             const [x2, y2] = iso(155, off, 1.8);
             return (
-              <line key={off} x1={x1} y1={y1} x2={x2} y2={y2} stroke={accent} strokeWidth="1.6" />
+              <line key={off} x1={x1} y1={y1} x2={x2} y2={y2} stroke={accent} strokeWidth="1.4" strokeOpacity="0.7" />
             );
           })}
+
+          {/* Drifting Translucent Fog / Mist Wisps along track bed */}
+          {!reduceMotion && (
+            <>
+              <motion.ellipse
+                cx={145}
+                cy={58}
+                rx={38}
+                ry={7}
+                fill={isOps ? "#7DDDD6" : "#FFFFFF"}
+                opacity={0.18}
+                animate={{ cx: [135, 165, 135] }}
+                transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+              />
+              <motion.ellipse
+                cx={275}
+                cy={76}
+                rx={44}
+                ry={8}
+                fill={isOps ? "#7DDDD6" : "#FFFFFF"}
+                opacity={0.16}
+                animate={{ cx: [285, 255, 285] }}
+                transition={{ duration: 8.5, repeat: Infinity, ease: "easeInOut" }}
+              />
+            </>
+          )}
 
           {/* 3 Beacon Nodes */}
           {NODES.map((node) => {
             const [nx, ny] = iso(node.x, 0, 2);
             const isSelected = node.id === stage;
+            const nodeColor =
+              node.id === "fallback" ? "#F59E0B" : node.id === "transfer" ? "#0E7490" : signal;
             return (
               <g
                 key={node.id}
@@ -150,26 +192,26 @@ export function MiniIsometricShuttle({
                     cy={ny}
                     r={6}
                     fill="none"
-                    stroke={signal}
+                    stroke={nodeColor}
                     strokeWidth="2"
                     initial={{ r: 5, opacity: 0.9 }}
-                    animate={{ r: 18, opacity: 0 }}
-                    transition={{ duration: 0.9, ease: "easeOut" }}
+                    animate={{ r: 20, opacity: 0 }}
+                    transition={{ duration: 1.0, ease: "easeOut" }}
                   />
                 ) : null}
                 <circle
                   cx={nx}
                   cy={ny}
                   r={isSelected ? 5.5 : 4}
-                  fill={isSelected ? signal : isOps ? "#092B39" : "#FFFFFF"}
-                  stroke={accent}
-                  strokeWidth="1.8"
+                  fill={isSelected ? nodeColor : isOps ? "#092B39" : "#FFFFFF"}
+                  stroke={nodeColor}
+                  strokeWidth="1.6"
                 />
               </g>
             );
           })}
 
-          {/* Sliding Mini Isometric Locomotive */}
+          {/* Sliding Stylized Isometric Locomotive (No thick cartoon outlines) */}
           <motion.g
             initial={false}
             animate={{ x: locoX, y: locoY }}
@@ -180,12 +222,29 @@ export function MiniIsometricShuttle({
             }
             className="pointer-events-none"
           >
-            {/* Subtle headlight glow */}
-            <polygon points="10,-6 32,-16 32,-2" fill={isOps ? "#7DDDD6" : "#FDE68A"} opacity="0.32" />
-            {/* Isometric loco body */}
-            <polygon points="-14,-2 4,-11 16,-5 -2,4" fill={isOps ? "#1D5E70" : "#FFFFFF"} stroke={accent} strokeWidth="1.3" />
-            <polygon points="-14,-2 -2,4 -2,11 -14,5" fill={isOps ? "#124250" : "#DDF3F8"} stroke={accent} strokeWidth="1.1" />
-            <polygon points="-2,4 16,-5 16,2 -2,11" fill={isOps ? "#0B2C36" : "#BEDEE6"} stroke={accent} strokeWidth="1.1" />
+            {/* Soft glowing headlight cone */}
+            <polygon points="14,-5 52,-22 52,-4" fill="url(#miniHeadlight)" />
+            {/* Ground shadow */}
+            <polygon points="-16,6 4,-4 18,3 -2,13" fill="#0F172A" opacity="0.16" />
+            {/* Roof & nose */}
+            <polygon
+              points="-16,-3 4,-13 18,-6 -2,4"
+              fill={stage === "fallback" ? "#FEF3C7" : "#E2E8F0"}
+            />
+            {/* Left shaded side */}
+            <polygon
+              points="-16,-3 -2,4 -2,11 -16,4"
+              fill={stage === "fallback" ? "#D97706" : stage === "transfer" ? "#0E7490" : "#1E3A4C"}
+            />
+            {/* Right front/side with aerodynamic cab accent */}
+            <polygon
+              points="-2,4 18,-6 18,1 -2,11"
+              fill={stage === "fallback" ? "#F59E0B" : stage === "transfer" ? "#14B8C4" : "#00658C"}
+            />
+            {/* Recessed dark cab windshield */}
+            <polygon points="6,-1 15,-5 15,-2 6,2" fill="#0F172A" opacity="0.88" />
+            {/* Waist accent stripe */}
+            <line x1="-15" y1="1" x2="-3" y2="7" stroke="#F8FAFC" strokeWidth="1.1" opacity="0.85" />
           </motion.g>
         </svg>
       </div>

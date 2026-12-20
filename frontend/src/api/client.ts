@@ -1,6 +1,6 @@
 import type { ApiResponseMeta } from "@/types/api";
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = 12_000;
 const BASE_URL_STORAGE_KEY = "kernelraise_api_base_url";
 
 export const COMMUTER_OFFLINE_MESSAGE =
@@ -29,6 +29,18 @@ export class ApiTimeoutError extends Error {
   constructor(timeoutMs: number) {
     super(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`);
     this.name = "ApiTimeoutError";
+  }
+}
+
+export class ApiNetworkError extends Error {
+  readonly url: string;
+  readonly method: string;
+
+  constructor(method: string, url: string, detail: string) {
+    super(`Network or CORS failure on ${method} ${url}: ${detail}`);
+    this.name = "ApiNetworkError";
+    this.url = url;
+    this.method = method;
   }
 }
 
@@ -138,6 +150,12 @@ export async function apiRequestWithMeta<T = unknown>(
 
     if (!response.ok) {
       const text = await response.text().catch(() => "");
+      if (import.meta.env.DEV) {
+        console.error(
+          `[apiClient] HTTP ${response.status} on ${options.method ?? "GET"} ${url}:`,
+          text.slice(0, 300),
+        );
+      }
       throw new ApiHttpError(
         response.status,
         `Backend responded with HTTP ${response.status}${text ? `: ${text.slice(0, 180)}` : ""}`,
@@ -162,11 +180,26 @@ export async function apiRequestWithMeta<T = unknown>(
       rawResponse: parsed,
     };
   } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
+    if (
+      err === "superseded" ||
+      (err instanceof DOMException && err.name === "AbortError") ||
+      (err instanceof Error && err.name === "AbortError")
+    ) {
       if (controller.signal.reason === "timeout") {
         throw new ApiTimeoutError(timeoutMs);
       }
-      throw err;
+      throw err instanceof Error ? err : new DOMException(String(err), "AbortError");
+    }
+    if (err instanceof TypeError) {
+      const netErr = new ApiNetworkError(
+        options.method ?? "GET",
+        url,
+        err.message || "Failed to fetch",
+      );
+      if (import.meta.env.DEV) {
+        console.error("[apiClient]", netErr.message);
+      }
+      throw netErr;
     }
     throw err;
   } finally {

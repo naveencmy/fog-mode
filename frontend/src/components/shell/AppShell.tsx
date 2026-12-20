@@ -5,6 +5,7 @@ import {
   Radar,
   RotateCcw,
   Route,
+  Scale,
   SlidersHorizontal,
   WifiOff,
 } from "lucide-react";
@@ -17,7 +18,7 @@ import { useAppMode } from "@/context/AppModeContext";
 import { cn } from "@/lib/utils";
 import type { RiskStatus, TripRecord } from "@/types/api";
 
-export type AppRoute = "overview" | "journey" | "radar";
+export type AppRoute = "overview" | "journey" | "radar" | "about";
 
 export interface AppShellProps {
   activeRoute: AppRoute;
@@ -39,6 +40,7 @@ const NAV_ITEMS: Array<{ id: AppRoute; label: string; icon: typeof Route }> = [
   { id: "overview", label: "Overview", icon: Compass },
   { id: "journey", label: "Journey", icon: Route },
   { id: "radar", label: "Fog Radar", icon: Radar },
+  { id: "about", label: "Terms", icon: Scale },
 ];
 
 export function AppShell({
@@ -59,7 +61,7 @@ export function AppShell({
   const { mode, setMode, isOps } = useAppMode();
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--page)] text-[var(--text)] transition-colors duration-200">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[var(--page)] text-[var(--text)] transition-colors duration-200">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[10px] focus:bg-[var(--action)] focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--action-text)]"
@@ -233,14 +235,17 @@ export function AppShell({
       {/* Full-Width Workspace Container */}
       <main
         id="main-content"
-        className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-24 sm:px-6 md:pb-8"
+        className="mx-auto w-full max-w-[1440px] flex-1 px-3 pt-5 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-8"
       >
         {children}
       </main>
 
       {/* Mobile Floating Bottom Icon-Only Dock (< 768px) */}
-      <div className="fixed bottom-3 left-1/2 z-40 -translate-x-1/2 md:hidden">
-        <Dock aria-label="Mobile navigation" className="gap-1.5 px-2 py-1.5 shadow-[var(--kr-shadow-elevated)]">
+      <div className="pointer-events-auto fixed bottom-3 left-1/2 z-40 -translate-x-1/2 pb-[env(safe-area-inset-bottom)] md:hidden">
+        <Dock
+          aria-label="Mobile navigation"
+          className="gap-1.5 border border-[var(--border)] bg-[var(--surface)]/92 px-2 py-1.5 shadow-lg backdrop-blur-md"
+        >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeRoute === item.id;

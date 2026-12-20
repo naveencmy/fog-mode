@@ -14,11 +14,17 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/motion")) return "motion-vendor";
-          if (id.includes("node_modules/@radix-ui") || id.includes("node_modules/cmdk")) {
+          if (id.includes("node_modules/motion/")) return "motion-vendor";
+          if (id.includes("node_modules/@radix-ui/") || id.includes("node_modules/cmdk/")) {
             return "ui-vendor";
           }
-          if (id.includes("node_modules/react")) return "react-vendor";
+          if (
+            id.includes("node_modules/react/") ||
+            id.includes("node_modules/react-dom/") ||
+            id.includes("node_modules/scheduler/")
+          ) {
+            return "react-vendor";
+          }
         },
       },
     },

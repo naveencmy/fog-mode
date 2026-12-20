@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -42,9 +43,24 @@ def configure_local_env() -> dict[str, str]:
     existing_arn = os.environ.get("SNS_TOPIC_ARN", "").strip()
     if not existing_arn:
         _, sns = bootstrap_local.create_clients(endpoint_url, region_name)
-        existing_arn = bootstrap_local.ensure_topic(
-            sns, bootstrap_local.FOG_ALERTS_TOPIC_NAME
-        )
+        for attempt in range(3):
+            try:
+                existing_arn = bootstrap_local.ensure_topic(
+                    sns, bootstrap_local.FOG_ALERTS_TOPIC_NAME
+                )
+                break
+            except Exception as exc:
+                if attempt < 2:
+                    time.sleep(1.0)
+                    continue
+                print(
+                    f"Warning: LocalStack SNS not ready ({exc}); using default topic ARN.",
+                    file=sys.stderr,
+                )
+                existing_arn = (
+                    f"arn:aws:sns:{region_name}:000000000000:"
+                    f"{bootstrap_local.FOG_ALERTS_TOPIC_NAME}"
+                )
         os.environ["SNS_TOPIC_ARN"] = existing_arn
 
     return {

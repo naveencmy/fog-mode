@@ -24,7 +24,7 @@ export function BorderBeamSearch({
   return (
     <div
       className={cn(
-        "relative flex min-h-11 items-center gap-2.5 overflow-hidden rounded-[10px] border bg-[var(--surface)] px-3.5 transition-colors duration-150",
+        "relative box-border flex min-h-11 w-full min-w-0 max-w-full items-center gap-2.5 overflow-hidden rounded-[10px] border bg-[var(--surface)] px-3.5 transition-colors duration-150",
         focused
           ? "border-[var(--accent)] outline-2 outline-offset-2 outline-[var(--ring)]"
           : "border-[var(--border)] hover:border-[var(--text-muted)]",
@@ -53,7 +53,7 @@ export function BorderBeamSearch({
         }}
         placeholder={placeholder}
         className={cn(
-          "w-full bg-transparent text-[15px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden",
+          "min-w-0 w-full bg-transparent text-[15px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden",
           className,
         )}
         {...props}

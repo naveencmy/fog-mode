@@ -7,9 +7,13 @@ import {
   ShieldCheck,
   TrainFront,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { RailHeroIllustration } from "@/components/overview/RailHeroIllustration";
-import { JunctionStationStory } from "@/components/three/JunctionStationStory";
+const JunctionStationStory = lazy(() =>
+  import("@/components/three/JunctionStationStory").then((m) => ({
+    default: m.JunctionStationStory,
+  })),
+);
 import { TrainSpeedometer } from "@/components/railway/TrainSpeedometer";
 import { Badge } from "@/components/ui/badge";
 import { BorderBeamSearch } from "@/components/ui/border-beam-search";
@@ -29,6 +33,7 @@ export interface OverviewScreenProps {
   hasApiBaseUrl?: boolean;
   isLoadingCatalog?: boolean;
   catalogError?: string | null;
+  onRetryCatalog?: () => void;
   onOpenConnectionSettings?: () => void;
   onSelectTrip?: (trip: BackendTripSummary) => void;
 }
@@ -63,6 +68,23 @@ function mapTripsToDepartureRows(
   });
 }
 
+function conciseErrorReason(raw: string): string {
+  const httpMatch = raw.match(/HTTP\s+(\d{3})/i);
+  if (httpMatch) return `HTTP ${httpMatch[1]}`;
+  if (/timed?\s*out/i.test(raw)) return "Timeout";
+  if (/network|cors|failed to fetch/i.test(raw)) return "Network error";
+  return raw.length > 72 ? `${raw.slice(0, 69)}…` : raw;
+}
+
+function toTitleCaseStation(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return trimmed;
+  if (trimmed !== trimmed.toUpperCase()) return trimmed;
+  return trimmed
+    .toLowerCase()
+    .replace(/\b([a-z])/g, (_, ch: string) => ch.toUpperCase());
+}
+
 export function OverviewScreen({
   onGoToJourney,
   onGoToRadar,
@@ -72,6 +94,7 @@ export function OverviewScreen({
   hasApiBaseUrl = false,
   isLoadingCatalog = false,
   catalogError = null,
+  onRetryCatalog,
   onOpenConnectionSettings,
 }: OverviewScreenProps) {
   const { isOps } = useAppMode();
@@ -108,15 +131,15 @@ export function OverviewScreen({
   }, [liveBoardRows, searchQuery]);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex min-w-0 w-full max-w-full flex-col gap-8">
       {/* 1. Hero Ribbon (Atmospheric Mist Wash) */}
       <section
         aria-labelledby="overview-hero-heading"
         style={{ backgroundImage: "var(--mist-gradient)" }}
-        className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--kr-shadow-card)] sm:p-7"
+        className="min-w-0 w-full max-w-full overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--kr-shadow-card)] sm:p-7"
       >
-        <div className="grid items-center gap-7 lg:grid-cols-12">
-          <div className="flex flex-col gap-4 lg:col-span-6">
+        <div className="grid min-w-0 w-full items-center gap-7 lg:grid-cols-12">
+          <div className="flex min-w-0 w-full flex-col gap-4 lg:col-span-6">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="accent">Winter Corridor Advisory</Badge>
               <Badge tone="neutral">Live Transfer Intelligence</Badge>
@@ -151,36 +174,42 @@ export function OverviewScreen({
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <RailHeroIllustration telemetryBadge={isOps ? "Backend powered" : "Live telemetry"} />
+          <div className="min-w-0 w-full lg:col-span-6">
+            <RailHeroIllustration
+              telemetryBadge={isOps ? "Backend powered" : "Live telemetry"}
+              train1={livePreviewTrip?.train1No}
+              train2={livePreviewTrip?.train2No}
+              station={livePreviewTrip?.stationCode}
+              fallbackTrainNo={livePreviewTrip?.fallback?.trainNo ?? null}
+            />
           </div>
         </div>
       </section>
 
       {/* 2. 4 Clean Metric Strip Items (Borderless / Hairline Dividers) */}
-      <section aria-label="Corridor operating baselines">
-        <dl className="grid grid-cols-2 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-          <div className="px-4 py-4 sm:first:pl-1">
-            <dt className="text-xs font-medium text-[var(--text-muted)]">Supported Hubs</dt>
-            <dd className="mt-1 font-mono text-2xl font-bold text-[var(--text)] tabular-telemetry">
+      <section aria-label="Corridor operating baselines" className="min-w-0 w-full">
+        <dl className="grid min-w-0 w-full grid-cols-2 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="min-w-0 px-3 py-3 sm:px-4 sm:py-4 sm:first:pl-1">
+            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Supported Hubs</dt>
+            <dd className="mt-1 font-mono text-xl font-bold text-[var(--text)] tabular-telemetry sm:text-2xl">
               {stations.length}
             </dd>
           </div>
-          <div className="px-4 py-4">
-            <dt className="text-xs font-medium text-[var(--text-muted)]">Fog Window</dt>
-            <dd className="mt-1 font-mono text-lg font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
+          <div className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
+            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Fog Window</dt>
+            <dd className="mt-1 font-mono text-base font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
               23:00–07:00 IST
             </dd>
           </div>
-          <div className="px-4 py-4">
-            <dt className="text-xs font-medium text-[var(--text-muted)]">Velocity Trigger</dt>
-            <dd className="mt-1 font-mono text-lg font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
+          <div className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
+            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Velocity Trigger</dt>
+            <dd className="mt-1 font-mono text-base font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
               &lt; 35 km/h
             </dd>
           </div>
-          <div className="px-4 py-4 sm:last:pr-1">
-            <dt className="text-xs font-medium text-[var(--text-muted)]">Transfer Profiles</dt>
-            <dd className="mt-1 font-mono text-lg font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
+          <div className="min-w-0 px-3 py-3 sm:px-4 sm:py-4 sm:last:pr-1">
+            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Transfer Profiles</dt>
+            <dd className="mt-1 font-mono text-base font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
               1.0x / 1.3x / 1.8x
             </dd>
           </div>
@@ -203,15 +232,27 @@ export function OverviewScreen({
           </div>
         </div>
 
-        <div className="grid items-start gap-6 lg:grid-cols-12">
+        <div className="grid min-w-0 w-full items-start gap-6 lg:grid-cols-12">
           {/* 8 cols: Search + 6-col Departure Board + Corridor Quick-Select Chips */}
-          <div className="flex flex-col gap-3.5 lg:col-span-8">
+          <div className="flex min-w-0 w-full flex-col gap-3.5 lg:col-span-8">
             {isLoadingCatalog ? (
-              <p role="status" className="text-xs text-[var(--text-muted)]">Loading live catalog...</p>
-            ) : catalogError ? (
-              <p role="alert" className="text-xs text-[var(--kr-critical)]">
-                {isOps ? catalogError : COMMUTER_OFFLINE_MESSAGE}
+              <p role="status" className="text-xs text-[var(--text-muted)]">
+                Loading live corridor schedules...
               </p>
+            ) : catalogError && trips.length > 0 ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--kr-at-risk-border)] bg-[var(--kr-at-risk-bg)] px-3 py-2 text-xs text-[var(--text)]"
+              >
+                <span>
+                  Feed delayed — showing last snapshot ({conciseErrorReason(catalogError)})
+                </span>
+                {onRetryCatalog ? (
+                  <Button size="sm" variant="outline" onClick={onRetryCatalog}>
+                    Retry
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
             <BorderBeamSearch
               value={searchQuery}
@@ -228,14 +269,36 @@ export function OverviewScreen({
               />
             ) : (
               <div className="rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface)] px-5 py-8 text-center text-sm text-[var(--text-muted)]">
-                {liveBoardRows.length === 0 ? (
+                {isLoadingCatalog ? (
+                  <p>Loading live monitored trips...</p>
+                ) : catalogError ? (
+                  <div className="flex flex-col items-center gap-3">
+                    <p className="text-[var(--text)]">
+                      {isOps
+                        ? `Unable to load live schedules (${conciseErrorReason(catalogError)}).`
+                        : `${COMMUTER_OFFLINE_MESSAGE} (${conciseErrorReason(catalogError)})`}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {onRetryCatalog ? (
+                        <Button size="sm" variant="primary" onClick={onRetryCatalog}>
+                          Retry
+                        </Button>
+                      ) : null}
+                      {isOps && !hasApiBaseUrl && onOpenConnectionSettings ? (
+                        <Button size="sm" variant="outline" onClick={onOpenConnectionSettings}>
+                          Connect API
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : liveBoardRows.length === 0 ? (
                   <div className="flex flex-col items-center gap-3">
                     <p>
                       {isOps
                         ? hasApiBaseUrl
                           ? "No active monitored trips returned from the backend yet. Configure a journey to start monitoring."
                           : "Connect your backend API URL to load live monitored trips from DynamoDB."
-                        : COMMUTER_OFFLINE_MESSAGE}
+                        : "No active monitored trips yet. Configure a journey to start monitoring."}
                     </p>
                     {isOps && !hasApiBaseUrl && onOpenConnectionSettings ? (
                       <Button size="sm" variant="outline" onClick={onOpenConnectionSettings}>
@@ -263,7 +326,7 @@ export function OverviewScreen({
                     key={train.tripId}
                     type="button"
                     onClick={onGoToJourney}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-mist)] px-3 py-1 text-xs text-[var(--text)] transition-colors hover:border-[var(--action)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    className="inline-flex max-w-full shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface-mist)] px-3 py-1 text-xs text-[var(--text)] transition-colors hover:border-[var(--action)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                   >
                     <TrainFront className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
                     <span className="font-mono font-semibold tabular-telemetry">{train.train1No}</span>
@@ -271,15 +334,15 @@ export function OverviewScreen({
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : trips.length > 0 && searchQuery.trim().length > 0 && !catalogError ? (
               <p className="text-xs text-[var(--text-muted)]">
                 No active corridor matched &ldquo;{searchQuery}&rdquo;. Use Journey to enter custom train IDs.
               </p>
-            )}
+            ) : null}
           </div>
 
           {/* 4 cols: Cab Speedometer + Soft Pill Mode Toggles */}
-          <Card className="flex flex-col justify-between lg:col-span-4">
+          <Card className="flex min-w-0 w-full max-w-full flex-col justify-between overflow-hidden lg:col-span-4">
             <CardHeader className="pb-2">
               <CardTitle>Cab Speedometer</CardTitle>
               <CardDescription>
@@ -320,16 +383,25 @@ export function OverviewScreen({
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <JunctionStationStory
-              train1={livePreviewTrip?.train1No ?? "13352"}
-              train2={livePreviewTrip?.train2No ?? "12621"}
-              station={livePreviewTrip?.stationCode ?? "MAS"}
-              status={livePreviewTrip?.status ?? "SAFE"}
-              fogVelocityKmh={livePreviewVelocity}
-              transferMinutes={livePreviewTrip?.effectiveBufferMins ?? null}
-            />
+            <Suspense
+              fallback={
+                <div className="flex h-[320px] w-full items-center justify-center rounded-xl border border-[#C8DCE5] bg-[#DCECF8] text-xs font-medium text-[#102F46]">
+                  Loading 3D Junction view…
+                </div>
+              }
+            >
+              <JunctionStationStory
+                train1={livePreviewTrip?.train1No ?? "--"}
+                train2={livePreviewTrip?.train2No ?? "--"}
+                station={livePreviewTrip?.stationCode ?? "--"}
+                fallbackTrainNo={livePreviewTrip?.fallback?.trainNo ?? null}
+                status={livePreviewTrip?.status ?? "SAFE"}
+                fogVelocityKmh={livePreviewVelocity}
+                transferMinutes={livePreviewTrip?.effectiveBufferMins ?? null}
+              />
+            </Suspense>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <span className="text-xs font-medium text-[var(--text-muted)]">Fog-belt hubs:</span>
               {stations.map((hub) => (
                 <span
@@ -339,7 +411,7 @@ export function OverviewScreen({
                   <strong className="font-mono font-semibold text-[var(--action)] tabular-telemetry">
                     {hub.stationCode}
                   </strong>
-                  <span>{hub.stationName}</span>
+                  <span>{toTitleCaseStation(hub.stationName)}</span>
                 </span>
               ))}
             </div>

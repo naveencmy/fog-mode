@@ -19,6 +19,9 @@ export interface LambdaTripPayload {
   recentSpeedsKmh: number[];
   inFogCorridor: boolean;
   currentHourIst: number;
+  stationName?: string;
+  lat?: number;
+  lon?: number;
   forceAlert?: boolean;
   train1Route?: Array<{
     code: string;
@@ -175,6 +178,9 @@ export interface CreateTripPayload {
   scheduled_departure?: string;
   preset?: "SAFE_JOURNEY" | "FOG_DEGRADATION";
   stationCode?: string;
+  stationName?: string;
+  lat?: number;
+  lon?: number;
   fromPlatform?: number;
   toPlatform?: number;
   estimatedArrival?: string;

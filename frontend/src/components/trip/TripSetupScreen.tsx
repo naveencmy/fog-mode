@@ -543,7 +543,7 @@ export function TripSetupScreen({
               </div>
             </div>
 
-            {/* Kernelraise Assistant Message Card */}
+            {/* FogLine Assistant Message Card */}
             {assistantState ? (
               <div
                 role={assistantState.tone === "error" ? "alert" : "status"}
@@ -558,7 +558,7 @@ export function TripSetupScreen({
                 <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--action)]" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
-                    <span>Kernelraise Assistant</span>
+                    <span>FogLine Assistant</span>
                     {isOps && assistantState.errorCode ? (
                       <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text)]">
                         {assistantState.errorCode}

@@ -68,6 +68,31 @@ CORS_HEADERS: dict[str, str] = {
     "Access-Control-Allow-Methods": "OPTIONS,GET,POST",
 }
 
+
+def _resolve_cors_headers(event: Mapping[str, Any] | None = None) -> dict[str, str]:
+    raw_allowed = os.environ.get("CORS_ALLOWED_ORIGINS", "").strip()
+    if not raw_allowed or raw_allowed == "*":
+        return dict(CORS_HEADERS)
+
+    allowed = [o.strip().rstrip("/") for o in raw_allowed.split(",") if o.strip()]
+    req_origin = ""
+    if isinstance(event, Mapping):
+        headers = event.get("headers") or {}
+        if isinstance(headers, Mapping):
+            for k, v in headers.items():
+                if str(k).lower() == "origin" and isinstance(v, str):
+                    req_origin = v.strip().rstrip("/")
+                    break
+
+    matched = req_origin if req_origin and req_origin in allowed else (allowed[0] if allowed else "")
+    return {
+        "Content-Type": "application/json",
+        "Access-Control-Allow-Origin": matched,
+        "Access-Control-Allow-Headers": "Content-Type,Authorization,Idempotency-Key",
+        "Access-Control-Allow-Methods": "OPTIONS,GET,POST",
+        "Vary": "Origin",
+    }
+
 _TRIP_IDENTITY_KEYS = ("train1No", "train2No", "stationCode")
 
 
@@ -391,7 +416,11 @@ def _handle_api_gateway(
             return err_resp
 
         if method == "OPTIONS":
-            return _http_response(200, "")
+            return {
+                "statusCode": 200,
+                "headers": _resolve_cors_headers(event),
+                "body": "",
+            }
 
         normalized_path = path.rstrip("/") if path is not None else None
 
@@ -399,11 +428,51 @@ def _handle_api_gateway(
             if normalized_path is not None and normalized_path.endswith("/evaluate-trip"):
                 return _http_response(405, {"error": "Method not allowed; expected POST"})
 
+            is_healthz_route = normalized_path is not None and normalized_path.endswith("/healthz")
+            is_readyz_route = normalized_path is not None and normalized_path.endswith("/readyz")
             is_trips_route = normalized_path is not None and normalized_path.endswith("/trips")
             is_stations_route = normalized_path is not None and normalized_path.endswith("/stations")
             is_live_train_route = normalized_path is not None and normalized_path.endswith("/live-train")
             is_health_feeds_route = normalized_path is not None and normalized_path.endswith("/v1/health/feeds")
             is_snapshot_route = normalized_path is not None and "/v1/snapshots/" in normalized_path
+
+            app_version = os.environ.get("APP_VERSION", "1.0.0").strip() or "1.0.0"
+
+            if is_healthz_route:
+                return _http_response(
+                    200,
+                    {
+                        "status": "ok",
+                        "service": "kernelraise-risk-engine",
+                        "version": app_version,
+                    },
+                )
+
+            if is_readyz_route:
+                try:
+                    region_name = config["region_name"] or "ap-south-1"
+                    stations_table_name = config["stations_table"] or "StationsTable"
+                    get_secrets(config["secret_name"])
+                    dynamodb, _ = create_clients(config["endpoint_url"], region_name)
+                    dynamodb.Table(stations_table_name).scan(Limit=1)
+                    return _http_response(
+                        200,
+                        {
+                            "status": "ready",
+                            "service": "kernelraise-risk-engine",
+                            "version": app_version,
+                        },
+                    )
+                except Exception as exc:
+                    logger.warning("Readiness check failed: %s", exc)
+                    return _http_response(
+                        503,
+                        {
+                            "status": "not_ready",
+                            "reason": "backend-dependency-unavailable",
+                            "version": app_version,
+                        },
+                    )
 
             if is_health_feeds_route:
                 freshness_ms = 0

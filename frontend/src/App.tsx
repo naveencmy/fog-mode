@@ -99,7 +99,7 @@ function AppContent() {
     return (
       <main className="min-h-dvh w-full bg-[#060C0D] text-[#E8F6F7]">
         <MetroHero
-          title="KERNELRAISE"
+          title="FogLine"
           scrollHint="SCROLL TO SCRUB TRANSIT"
           tagline="Every winter rail connection, predicted before fog hits."
           onEnterDashboard={() => enterDashboard("overview")}

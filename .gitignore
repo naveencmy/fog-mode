@@ -1,9 +1,38 @@
+# Environments (keep example templates)
 .env
+.env.*
 **/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Node / Frontend
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.vercel/
+*.tsbuildinfo
+
+# Python / Backend
 .venv/
 **/.venv/
 __pycache__/
+**/__pycache__/
 .pytest_cache/
+**/.pytest_cache/
 *.pyc
-node_modules/
-**/node_modules/
+*.pyo
+.aws-sam/
+
+# LocalStack & Logs
+localstack_data/
+**/localstack_data/
+*.log
+npm-debug.log*
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

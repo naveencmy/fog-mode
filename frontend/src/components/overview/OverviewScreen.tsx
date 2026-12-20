@@ -153,7 +153,7 @@ export function OverviewScreen({
             </h1>
 
             <p className="max-w-xl text-[15px] leading-relaxed text-[var(--text-muted)] sm:text-base">
-              Kernelraise monitors inbound locomotive speed across foggy corridors, scales platform walks for passenger mobility, and prepares onward fallback connections before your buffer runs out.
+              FogLine monitors inbound locomotive speed across foggy corridors, scales platform walks for passenger mobility, and prepares onward fallback connections before your buffer runs out.
             </p>
 
             {/* Paired Solid + Outlined CTAs */}
@@ -475,11 +475,12 @@ export function OverviewScreen({
       </section>
 
 
-      {/* 6. Kernelraise Station Wordmark Footer */}
+      {/* 6. FogLine Station Wordmark Footer */}
       <footer className="flex flex-col items-start justify-between gap-4 rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface-mist)]/55 px-6 py-5 sm:flex-row sm:items-center">
         <div>
-          <div className="font-[family-name:var(--kr-font-display)] text-xl font-bold tracking-[0.14em] text-[var(--text)] uppercase">
-            FOGLINE
+          <div className="font-[family-name:var(--kr-font-display)] text-xl font-extrabold tracking-tight">
+            <span className="text-[var(--text)]">Fog</span>
+            <span className="text-[var(--action)]">Line</span>
           </div>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             Winter Railway Connection Risk Monitoring &amp; Fallback Dispatch Intelligence

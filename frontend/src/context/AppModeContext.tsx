@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from "react";
 
 export type AppMode = "commuter" | "ops";
 
@@ -16,23 +16,21 @@ export interface AppModeProviderProps {
   defaultMode?: AppMode;
 }
 
-export function AppModeProvider({ children, defaultMode = "commuter" }: AppModeProviderProps) {
-  const [mode, setMode] = useState<AppMode>(defaultMode);
-
+export function AppModeProvider({ children }: AppModeProviderProps) {
   useLayoutEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.dataset.theme = mode;
+      document.documentElement.dataset.theme = "commuter";
     }
-  }, [mode]);
+  }, []);
 
   const value = useMemo<AppModeContextValue>(
     () => ({
-      mode,
-      setMode,
-      isOps: mode === "ops",
-      isCommuter: mode === "commuter",
+      mode: "commuter",
+      setMode: () => {},
+      isOps: false,
+      isCommuter: true,
     }),
-    [mode],
+    [],
   );
 
   return <AppModeContext.Provider value={value}>{children}</AppModeContext.Provider>;

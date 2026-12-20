@@ -102,7 +102,7 @@ export function FallbackPanel({ trip, risk, fallbacks, className }: FallbackPane
             <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
               {risk.status === "SAFE"
                 ? `Your onward transfer at ${trip.interchange_station} is tracking comfortably. Backup rail options remain on standby if corridor fog thickens.`
-                : `Your transfer window at ${trip.interchange_station} is tightening. Kernelraise is monitoring onward backup services in case the connection crosses into critical delay.`}
+                : `Your transfer window at ${trip.interchange_station} is tightening. FogLine is monitoring onward backup services in case the connection crosses into critical delay.`}
             </p>
           </div>
         </div>

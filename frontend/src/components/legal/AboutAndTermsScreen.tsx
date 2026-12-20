@@ -38,7 +38,7 @@ export function AboutAndTermsScreen({ onBack }: AboutAndTermsScreenProps) {
             Advisory Disclosure &amp; Terms
           </span>
           <h1 className="mt-1 font-[family-name:var(--kr-font-display)] text-2xl font-bold text-[var(--text)] sm:text-3xl">
-            About Kernelraise &amp; Terms of Use
+            About FogLine &amp; Terms of Use
           </h1>
         </div>
         {onBack && (
@@ -54,7 +54,7 @@ export function AboutAndTermsScreen({ onBack }: AboutAndTermsScreenProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Info className="h-4 w-4 text-[var(--action)]" aria-hidden="true" />
-            1. Why Kernelraise Exists &amp; Non-Binding Advisory Scope
+            1. Why FogLine Exists &amp; Non-Binding Advisory Scope
           </CardTitle>
           <CardDescription>
             Decision-support telemetry for Indian Railways winter fog and multi-leg transfers
@@ -62,12 +62,12 @@ export function AboutAndTermsScreen({ onBack }: AboutAndTermsScreenProps) {
         </CardHeader>
         <CardContent className="space-y-2 text-sm leading-relaxed text-[var(--text-muted)]">
           <p>
-            Kernelraise (Fogline) helps passengers and rail dispatchers assess multi-leg connection
-            risks during winter fog and corridor delays across Indian Railways hubs.
+            FogLine helps passengers assess multi-leg connection risks during winter fog and
+            corridor delays across Indian Railways hubs.
           </p>
           <p className="font-medium text-[var(--text)]">
             All transfer windows, catch-up routes, and recovery options are strictly advisory.
-            Kernelraise never auto-books tickets, never modifies PNRs, and never guarantees seat or
+            FogLine never auto-books tickets, never modifies PNRs, and never guarantees seat or
             boarding authority.
           </p>
         </CardContent>

@@ -1,21 +1,16 @@
 import {
   ArrowRight,
   Compass,
-  FlaskConical,
   Radar,
   RotateCcw,
   Route,
   Scale,
-  SlidersHorizontal,
-  WifiOff,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/shell/BrandMark";
 import { Button } from "@/components/ui/button";
 import { Dock, DockIcon, DockItem, DockLabel } from "@/components/ui/dock";
 import { MonitoringBadge, StatusBadge } from "@/components/ui/status-badge";
-import { useAppMode } from "@/context/AppModeContext";
-import { cn } from "@/lib/utils";
 import type { RiskStatus, TripRecord } from "@/types/api";
 
 export type AppRoute = "overview" | "journey" | "radar" | "about";
@@ -52,14 +47,8 @@ export function AppShell({
   isMonitoring,
   isSimulated,
   isStale,
-  hasApiBaseUrl,
-  lastLatencyMs = null,
-  onOpenDemoControl,
-  onOpenConnectionSettings,
   children,
 }: AppShellProps) {
-  const { mode, setMode, isOps } = useAppMode();
-
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[var(--page)] text-[var(--text)] transition-colors duration-200">
       <a
@@ -78,15 +67,16 @@ export function AppShell({
               type="button"
               onClick={() => onNavigate("overview")}
               className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[10px] px-1 py-0.5 text-left transition-colors hover:bg-[var(--surface-mist)]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
-              aria-label="Kernelraise Overview"
+              aria-label="FogLine Overview"
             >
               <BrandMark className="h-8 w-8 shrink-0" />
               <div className="min-w-0">
-                <div className="font-[family-name:var(--kr-font-display)] text-sm font-bold tracking-tight text-[var(--text)] sm:text-[15px]">
-                  FOGLINE
+                <div className="font-[family-name:var(--kr-font-display)] text-sm font-extrabold tracking-tight sm:text-[15px]">
+                  <span className="text-[var(--text)]">Fog</span>
+                  <span className="text-[var(--action)]">Line</span>
                 </div>
                 <div className="hidden text-[10px] font-medium text-[var(--text-muted)] xl:block">
-                  {isOps ? "Ops Telemetry" : "Rail Companion"}
+                  Rail Companion
                 </div>
               </div>
             </button>
@@ -137,84 +127,11 @@ export function AppShell({
             </Dock>
           </div>
 
-          {/* Right: Mode Toggle + Monitoring Pill + Ops Controls + Replay Intro */}
+          {/* Right: Monitoring Pill + Replay Intro (Commuter-only) */}
           <div className="flex shrink-0 items-center gap-2">
-            <div
-              role="group"
-              aria-label="Display mode"
-              className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={mode === "commuter"}
-                onClick={() => setMode("commuter")}
-                className={cn(
-                  "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ring)]",
-                  mode === "commuter"
-                    ? "bg-[var(--action)] text-[var(--action-text)]"
-                    : "text-[var(--text-muted)] hover:text-[var(--text)]",
-                )}
-              >
-                Commuter
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "ops"}
-                onClick={() => setMode("ops")}
-                className={cn(
-                  "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ring)]",
-                  mode === "ops"
-                    ? "bg-[var(--action)] text-[var(--action-text)]"
-                    : "text-[var(--text-muted)] hover:text-[var(--text)]",
-                )}
-              >
-                Ops / AWS
-              </button>
-            </div>
-
             <div className="hidden lg:block">
               <MonitoringBadge active={isMonitoring} simulated={isSimulated} stale={isStale} />
             </div>
-
-            {isOps ? (
-              <>
-                <button
-                  type="button"
-                  onClick={onOpenConnectionSettings}
-                  aria-label={hasApiBaseUrl ? "Configure API URL" : "API URL Unset — Configure"}
-                  className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--text-muted)] hover:text-[var(--text)] sm:inline-flex"
-                >
-                  {hasApiBaseUrl ? (
-                    <span className="h-2 w-2 rounded-full bg-[var(--kr-safe)]" aria-hidden="true" />
-                  ) : (
-                    <WifiOff className="h-3.5 w-3.5 text-[var(--kr-at-risk)]" aria-hidden="true" />
-                  )}
-                  <span className="hidden xl:inline">
-                    {hasApiBaseUrl ? "API Configured" : "API URL Unset"}
-                  </span>
-                </button>
-
-                {typeof lastLatencyMs === "number" ? (
-                  <span
-                    aria-label={`API latency ${lastLatencyMs} milliseconds`}
-                    className="hidden items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-xs font-semibold text-[var(--text)] tabular-telemetry lg:inline-flex"
-                  >
-                    {lastLatencyMs} ms
-                  </span>
-                ) : null}
-
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={onOpenDemoControl}
-                  aria-label="Open Demo Control panel"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
-                  <FlaskConical className="hidden h-3.5 w-3.5 text-[var(--text-muted)] sm:inline" aria-hidden="true" />
-                  <span className="hidden sm:inline">Demo Control</span>
-                </Button>
-              </>
-            ) : null}
 
             {onReplayIntro ? (
               <Button

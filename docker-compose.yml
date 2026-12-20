@@ -1,0 +1,53 @@
+services:
+  localstack:
+    image: localstack/localstack:latest
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=dynamodb,sns,lambda,events,secretsmanager,sts,iam
+      - AWS_DEFAULT_REGION=${AWS_REGION:-ap-south-1}
+      - PERSISTENCE=1
+    volumes:
+      - localstack_data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    environment:
+      - AWS_ENDPOINT_URL=http://localstack:4566
+      - LOCALSTACK_ENDPOINT=http://localstack:4566
+      - USE_LOCALSTACK=1
+      - AWS_REGION=${AWS_REGION:-ap-south-1}
+      - SECRET_NAME=${SECRET_NAME:-fog-mode/dev/credentials}
+      - TRIPS_TABLE=${TRIPS_TABLE:-TripsTable}
+      - STATIONS_TABLE=${STATIONS_TABLE:-StationsTable}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:4173,http://localhost:5173}
+      - APP_VERSION=${APP_VERSION:-1.0.0}
+    depends_on:
+      localstack:
+        condition: service_healthy
+
+  frontend:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "${FRONTEND_PORT:-4173}:4173"
+    environment:
+      - VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://127.0.0.1:3000}
+    command: sh -c "npm ci && npm run build && npm run preview -- --host 0.0.0.0 --port 4173"
+    depends_on:
+      - backend
+
+volumes:
+  localstack_data:
+

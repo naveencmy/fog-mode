@@ -1,0 +1,47 @@
+name: Bug Report
+description: Report a bug or regression in Kernelraise / Fogline
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for reporting an issue. Please do not include API keys, credentials, or personal booking/PNR details.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Frontend (Overview / Journey / Fog Radar)
+        - 3D Junction View (Three.js / R3F)
+        - Backend API / Lambda Handler
+        - Docker / AWS SAM / LocalStack
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Enter ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: viewport
+    attributes:
+      label: Browser / Viewport (if UI)
+      placeholder: e.g. Chrome 131 on 393x852 mobile or 1440x900 desktop
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console / Network / Server Logs (no secrets)
+      render: text
+

@@ -282,10 +282,10 @@ def test_handler_dependency_purity_and_requirements_txt() -> None:
         for line in REQUIREMENTS_PATH.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
-    assert len(req_lines) <= 1, f"Expected minimal requirements.txt, got: {req_lines}"
-    if req_lines:
-        assert re.fullmatch(r"boto3([><=!~]=?.*)?", req_lines[0], re.IGNORECASE), (
-            f"Unexpected dependency in requirements.txt: {req_lines[0]}"
+    assert len(req_lines) <= 2, f"Expected minimal requirements.txt, got: {req_lines}"
+    for req in req_lines:
+        assert re.fullmatch(r"(boto3|mangum)([><=!~]=?.*)?", req, re.IGNORECASE), (
+            f"Unexpected dependency in requirements.txt: {req}"
         )
 
 

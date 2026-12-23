@@ -908,7 +908,7 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
       <div className="flex flex-wrap items-center gap-1.5 sm:hidden">{statusPills}</div>
 
       {/* 3D Viewport Container */}
-      <div className="relative h-[230px] w-full max-w-full overflow-hidden rounded-xl border border-[#C8DCE5] bg-[#DCECF8] sm:h-[380px] sm:rounded-2xl lg:h-[620px]">
+      <div className="relative h-[180px] w-full max-w-full overflow-hidden rounded-xl border border-[#C8DCE5] bg-[#DCECF8] sm:h-[380px] sm:rounded-2xl lg:h-[620px]">
         {/* Desktop (>= sm): Overlaid Top-Left Status Pills */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-10 hidden flex-wrap items-center gap-1.5 sm:flex">
           {statusPills}

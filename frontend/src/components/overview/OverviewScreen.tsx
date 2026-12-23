@@ -14,7 +14,8 @@ const JunctionStationStory = lazy(() =>
     default: m.JunctionStationStory,
   })),
 );
-import { TrainSpeedometer } from "@/components/railway/TrainSpeedometer";
+import { NlpStatusCard } from "@/components/railway/NlpStatusCard";
+import { resolveStationDisplayName, resolveTrainName } from "@/lib/railCopy";
 import { Badge } from "@/components/ui/badge";
 import { BorderBeamSearch } from "@/components/ui/border-beam-search";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,8 @@ function mapTripsToDepartureRows(
         ? Math.round(speeds.reduce((sum, s) => sum + s, 0) / speeds.length)
         : 0;
     const station = stations.find((s) => s.stationCode === trip.stationCode);
-    const trainName = `Train ${trip.train1No}`;
+    const trainName = resolveTrainName(trip.train1No);
+    const stationTitle = resolveStationDisplayName(trip.stationCode, station?.stationName);
     const statusMap: Record<string, DepartureRow["status"]> = {
       SAFE: "ON TIME",
       AT_RISK: "DELAYED",
@@ -59,8 +61,9 @@ function mapTripsToDepartureRows(
     return {
       time: trip.estimatedArrival ?? "--:--",
       train: trip.train1No,
-      route: `${trip.stationCode} · PF ${trip.fromPlatform ?? "-"}→${trip.toPlatform ?? "-"}`,
-      destination: `${trainName} (${station?.stationName ?? trip.stationCode})`,
+      trainName,
+      route: `${stationTitle} (${trip.stationCode})`,
+      destination: `${trainName} (${stationTitle})`,
       gate: `PF ${trip.toPlatform ?? "-"}`,
       speed: avgSpeed,
       status: statusMap[trip.status ?? "SAFE"] ?? "ON TIME",
@@ -102,14 +105,17 @@ export function OverviewScreen({
   const matchingCorridors = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return trips
-      .filter((trip) =>
-        !q ||
-        `${trip.train1No} ${trip.train2No} ${trip.stationCode}`
+      .filter((trip) => {
+        if (!q) return true;
+        const name1 = resolveTrainName(trip.train1No);
+        const name2 = resolveTrainName(trip.train2No);
+        const stationName = stations.find((s) => s.stationCode === trip.stationCode)?.stationName ?? "";
+        return `${trip.train1No} ${name1} ${trip.train2No} ${name2} ${trip.stationCode} ${stationName}`
           .toLowerCase()
-          .includes(q),
-      )
+          .includes(q);
+      })
       .slice(0, 4);
-  }, [searchQuery, trips]);
+  }, [searchQuery, trips, stations]);
 
   const liveBoardRows = useMemo(() => mapTripsToDepartureRows(trips, stations), [trips, stations]);
   const livePreviewTrip = trips[0];
@@ -196,21 +202,21 @@ export function OverviewScreen({
             </dd>
           </div>
           <div className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
-            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Fog Window</dt>
+            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Peak Fog Hours</dt>
             <dd className="mt-1 font-mono text-base font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
               23:00–07:00 IST
             </dd>
           </div>
           <div className="min-w-0 px-3 py-3 sm:px-4 sm:py-4">
-            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Velocity Trigger</dt>
-            <dd className="mt-1 font-mono text-base font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
-              &lt; 35 km/h
+            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Live Weather</dt>
+            <dd className="mt-1 text-base font-bold text-[var(--text)] sm:text-xl">
+              Auto-Detected
             </dd>
           </div>
           <div className="min-w-0 px-3 py-3 sm:px-4 sm:py-4 sm:last:pr-1">
-            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Transfer Profiles</dt>
-            <dd className="mt-1 font-mono text-base font-bold text-[var(--text)] tabular-telemetry sm:text-xl">
-              1.0x / 1.3x / 1.8x
+            <dt className="truncate text-xs font-medium text-[var(--text-muted)]">Walk Assistance</dt>
+            <dd className="mt-1 text-base font-bold text-[var(--text)] sm:text-xl">
+              3 Mobility Modes
             </dd>
           </div>
         </dl>
@@ -227,7 +233,7 @@ export function OverviewScreen({
               id="overview-telemetry-heading"
               className="mt-0.5 font-[family-name:var(--kr-font-display)] text-2xl font-bold text-[var(--text)]"
             >
-              Interchange Departure Board &amp; Cab Speedometer
+              Monitored Trains &amp; Live Status
             </h2>
           </div>
         </div>
@@ -257,7 +263,7 @@ export function OverviewScreen({
             <BorderBeamSearch
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder="Search live train or station..."
+              placeholder="Search by train name, number, or station..."
               shortcutHint="Search"
               aria-label="Search monitored train corridors"
             />
@@ -329,8 +335,10 @@ export function OverviewScreen({
                     className="inline-flex max-w-full shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface-mist)] px-3 py-1 text-xs text-[var(--text)] transition-colors hover:border-[var(--action)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                   >
                     <TrainFront className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
-                    <span className="font-mono font-semibold tabular-telemetry">{train.train1No}</span>
-                    <span className="text-[var(--text-muted)]">{train.stationCode}</span>
+                    <span className="font-semibold text-[var(--text)]">{resolveTrainName(train.train1No)}</span>
+                    <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-telemetry">
+                      · {train.train1No}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -341,27 +349,27 @@ export function OverviewScreen({
             ) : null}
           </div>
 
-          {/* 4 cols: Cab Speedometer + Soft Pill Mode Toggles */}
+          {/* 4 cols: Plain-Language Live Journey Status */}
           <Card className="flex min-w-0 w-full max-w-full flex-col justify-between overflow-hidden lg:col-span-4">
             <CardHeader className="pb-2">
-              <CardTitle>Cab Speedometer</CardTitle>
+              <CardTitle>Live Journey Status</CardTitle>
               <CardDescription>
-                Interactive fog-zone velocity gauge
+                Plain-language connection outlook
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col items-center gap-4 pt-1">
-              <TrainSpeedometer
-                velocityKmh={livePreviewVelocity}
+            <CardContent className="flex flex-col gap-3 pt-1">
+              <NlpStatusCard
                 status={livePreviewTrip?.status ?? "SAFE"}
+                stationName={resolveStationDisplayName(
+                  livePreviewTrip?.stationCode,
+                  stations.find((s) => s.stationCode === livePreviewTrip?.stationCode)?.stationName,
+                )}
+                train1Name={livePreviewTrip ? resolveTrainName(livePreviewTrip.train1No) : undefined}
+                train1No={livePreviewTrip?.train1No}
+                inFogCorridor={Boolean(livePreviewTrip?.inFogCorridor)}
+                velocityKmh={livePreviewVelocity}
+                remainingBufferMins={livePreviewTrip?.effectiveBufferMins ?? null}
               />
-
-              <p className="text-center text-xs leading-relaxed text-[var(--text-muted)]">
-                {livePreviewTrip
-                  ? isOps
-                    ? `Latest backend speed for Train ${livePreviewTrip.train1No}.`
-                    : `Latest corridor speed for Train ${livePreviewTrip.train1No}.`
-                  : "Configure a monitored trip to show live velocity."}
-              </p>
             </CardContent>
           </Card>
         </div>

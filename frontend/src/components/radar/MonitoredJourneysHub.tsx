@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { resolveStationDisplayName, resolveTrainName } from "@/lib/railCopy";
 
 export type JourneyBucket = "active" | "upcoming" | "alert" | "finished";
 export type JourneyFilter = "all" | JourneyBucket;
@@ -37,15 +38,6 @@ export interface MonitoredJourneysHubProps {
   onRemoveJourney: (tripId: string) => void;
   onNewJourney: () => void;
 }
-
-const MOBILITY_MULT: Record<string, string> = {
-  standard: "1.0x",
-  luggage: "1.3x",
-  elderly_wheelchair: "1.8x",
-  SOLO: "1.0x",
-  HEAVY_LUGGAGE: "1.3x",
-  ELDERLY_MOBILITY: "1.8x",
-};
 
 function todayIso(): string {
   const now = new Date();
@@ -256,7 +248,9 @@ export function MonitoredJourneysHub({
             const isFinished = bucket === "finished";
             const isAlert = bucket === "alert";
             const isUpcoming = bucket === "upcoming";
-            const mult = MOBILITY_MULT[journey.mobility ?? "standard"] ?? "1.0x";
+            const train1Title = resolveTrainName(journey.train1No);
+            const train2Title = resolveTrainName(journey.train2No);
+            const stationTitle = resolveStationDisplayName(journey.stationCode);
             const countdown = formatCountdown(journey.journeyDate);
             const buf = journey.effectiveBufferMins;
             const statusUpper = (journey.status ?? "SAFE").toUpperCase();
@@ -274,16 +268,25 @@ export function MonitoredJourneysHub({
                     : "safe";
 
             const badgeLabel = isFinished
-              ? "FINISHED"
+              ? "COMPLETED"
               : isUpcoming
                 ? "UPCOMING"
                 : isAlert
                   ? "MISSED / ALERT"
                   : journey.isStale
-                    ? "DEGRADED"
+                    ? "DELAYED FEED"
                     : statusUpper === "AT_RISK"
-                      ? "AT RISK"
-                      : "LIVE · ON TRACK";
+                      ? "TIGHT"
+                      : "ON TRACK";
+
+            const transferSummary =
+              typeof buf !== "number"
+                ? "Checking connection..."
+                : buf < 0
+                  ? "Likely missed — backup suggested"
+                  : buf <= 12
+                    ? "Tight platform transfer"
+                    : "Comfortable transfer";
 
             return (
               <Card
@@ -295,16 +298,18 @@ export function MonitoredJourneysHub({
                 )}
               >
                 <CardContent className="flex flex-col gap-3 p-4">
-                  {/* Top Row: Train pair + Hub + Date + Badge */}
+                  {/* Top Row: Train Names + Hub + Date + Badge */}
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 font-mono text-sm font-bold text-[var(--text)] tabular-telemetry">
-                        <span>{journey.train1No}</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
-                        <span>{journey.train2No}</span>
-                        <span className="text-xs font-medium text-[var(--text-muted)]">at</span>
-                        <span className="rounded bg-[var(--surface-mist)] px-1.5 py-0.5 text-xs font-bold text-[var(--action)]">
-                          {journey.stationCode}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-[var(--text)]">
+                        <span className="truncate">{train1Title}</span>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--action)]" aria-hidden="true" />
+                        <span className="truncate">{train2Title}</span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                        <span>via {stationTitle}</span>
+                        <span className="font-mono text-[11px]">
+                          · {journey.train1No} → {journey.train2No} · {journey.stationCode}
                         </span>
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
@@ -328,26 +333,19 @@ export function MonitoredJourneysHub({
                     </Badge>
                   </div>
 
-                  {/* Platforms, Times & Mobility */}
+                  {/* Platforms & Times */}
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--surface-mist)]/55 px-3 py-2 text-xs">
                     <span className="font-mono font-medium text-[var(--text)] tabular-telemetry">
                       PF {journey.fromPlatform ?? "—"} ({journey.estimatedArrival ?? "--:--"}) → PF{" "}
                       {journey.toPlatform ?? "—"} ({journey.scheduledDeparture ?? "--:--"})
                     </span>
-                    <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-muted)] tabular-telemetry">
-                      {mult}
-                    </span>
                   </div>
 
-                  {/* Meta / Buffer / Feed Age */}
+                  {/* Plain-Language Outlook + Feed Age */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1 font-mono tabular-telemetry">
+                    <span className="inline-flex items-center gap-1 font-medium text-[var(--text)]">
                       <Clock className="h-3 w-3 text-[var(--action)]" aria-hidden="true" />
-                      {typeof buf === "number"
-                        ? buf >= 0
-                          ? `+${buf}m transfer buffer`
-                          : `${buf}m deficit`
-                        : "Buffer pending check"}
+                      {transferSummary}
                     </span>
                     <span>Updated {formatFeedAge(journey.updatedAt)}</span>
                   </div>

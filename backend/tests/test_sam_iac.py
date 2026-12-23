@@ -600,12 +600,13 @@ def test_risk_engine_function_events_match_handler_contract() -> None:
     assert isinstance(events, dict)
 
     http_events = [e for e in events.values() if isinstance(e, dict) and e.get("Type") == "HttpApi"]
-    assert len(http_events) == 3
+    assert len(http_events) == 4
     by_path = {e.get("Properties", {}).get("Path"): e.get("Properties", {}) for e in http_events}
-    assert set(by_path.keys()) == {"/evaluate-trip", "/trips", "/stations"}
+    assert set(by_path.keys()) == {"/evaluate-trip", "/resolve-journey", "/trips", "/stations"}
     for http_props in by_path.values():
         assert http_props.get("ApiId") == {"Ref": http_api_id}
     assert by_path["/evaluate-trip"].get("Method") == "POST"
+    assert by_path["/resolve-journey"].get("Method") == "POST"
     assert by_path["/trips"].get("Method") == "GET"
     assert by_path["/stations"].get("Method") == "GET"
 

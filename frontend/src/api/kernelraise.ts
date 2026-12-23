@@ -602,6 +602,8 @@ export interface RouteStop {
 }
 
 export interface ResolveJourneySuccess {
+  train1Name?: string;
+  train2Name?: string;
   stationCode: string;
   stationName: string;
   interchangeCode?: string;

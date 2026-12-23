@@ -21,6 +21,7 @@ import {
   type BackendTripSummary,
   type ResolveJourneySuccess,
 } from "@/api/kernelraise";
+import { getKnownTrainDirectory, resolveStationDisplayName, resolveTrainName } from "@/lib/railCopy";
 import type { CreateTripPayload, MobilityLevel } from "@/types/api";
 
 export interface TripSetupScreenProps {
@@ -235,26 +236,36 @@ export function TripSetupScreen({
     };
   }, [train1, train2, journeyDate, mobility, hasApiBaseUrl]);
 
-  const train1Options = useMemo(
-    () =>
-      Array.from(new Set(trips.map((trip) => trip.train1No))).map((number) => ({
-        value: number,
-        label: `Train ${number}`,
-        sublabel: "Inbound train",
-        keywords: [number],
-      })),
-    [trips],
-  );
-  const train2Options = useMemo(
-    () =>
-      Array.from(new Set(trips.map((trip) => trip.train2No))).map((number) => ({
-        value: number,
-        label: `Train ${number}`,
-        sublabel: "Connecting train",
-        keywords: [number],
-      })),
-    [trips],
-  );
+  const trainOptions = useMemo(() => {
+    const byNo = new Map<string, { value: string; label: string; sublabel: string; keywords: string[] }>();
+    for (const trip of trips) {
+      for (const num of [trip.train1No, trip.train2No]) {
+        if (!byNo.has(num)) {
+          const name = resolveTrainName(num);
+          byNo.set(num, {
+            value: num,
+            label: name,
+            sublabel: `Train ${num}`,
+            keywords: [name, num],
+          });
+        }
+      }
+    }
+    for (const entry of getKnownTrainDirectory()) {
+      if (!byNo.has(entry.number)) {
+        byNo.set(entry.number, {
+          value: entry.number,
+          label: entry.name,
+          sublabel: `Train ${entry.number}`,
+          keywords: [entry.name, entry.number],
+        });
+      }
+    }
+    return Array.from(byNo.values());
+  }, [trips]);
+
+  const train1Options = trainOptions;
+  const train2Options = trainOptions;
   const stationMeta = useMemo(
     () => stations.find((s) => s.stationCode === station),
     [station, stations],
@@ -393,11 +404,11 @@ export function TripSetupScreen({
             <div className="flex shrink-0 items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-[var(--action)]" aria-hidden="true" />
               <div className="leading-tight">
-                <div className="font-mono text-xs font-bold text-[var(--text)] tabular-telemetry">
-                  {train1 || "—"}
+                <div className="text-xs font-bold text-[var(--text)]">
+                  {train1 ? resolveTrainName(train1, resolved?.train1Name) : "Select Inbound Train"}
                 </div>
                 <div className="font-mono text-[11px] text-[var(--text-muted)] tabular-telemetry">
-                  Arr {format24h(scheduledArrival)}
+                  {train1 ? `· ${train1} · ` : ""}Arr {format24h(scheduledArrival)}
                 </div>
               </div>
             </div>
@@ -406,8 +417,8 @@ export function TripSetupScreen({
 
             <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-mist)] px-2.5 py-1">
               <span className="h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-              <span className="font-mono text-xs font-bold text-[var(--action)] tabular-telemetry">
-                {station || "—"}
+              <span className="text-xs font-bold text-[var(--action)]">
+                {station ? resolveStationDisplayName(station, stationMeta?.stationName) : "—"}
               </span>
             </div>
 
@@ -415,11 +426,11 @@ export function TripSetupScreen({
 
             <div className="flex shrink-0 items-center gap-2 text-right">
               <div className="leading-tight">
-                <div className="font-mono text-xs font-bold text-[var(--text)] tabular-telemetry">
-                  {train2 || "—"}
+                <div className="text-xs font-bold text-[var(--text)]">
+                  {train2 ? resolveTrainName(train2, resolved?.train2Name) : "Select Connecting Train"}
                 </div>
                 <div className="font-mono text-[11px] text-[var(--text-muted)] tabular-telemetry">
-                  Dep {format24h(scheduledDeparture)}
+                  {train2 ? `· ${train2} · ` : ""}Dep {format24h(scheduledDeparture)}
                 </div>
               </div>
               <span className="h-2.5 w-2.5 rounded-full border-2 border-[var(--action)] bg-[var(--surface)]" aria-hidden="true" />
@@ -618,16 +629,18 @@ export function TripSetupScreen({
           <div className="sticky bottom-0 z-20 flex flex-col justify-between gap-3 rounded-b-[calc(var(--kr-radius-card)-1px)] border-t border-[var(--border)] bg-[var(--surface)]/95 px-5 py-3.5 backdrop-blur-sm sm:flex-row sm:items-center">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
               <span className="font-semibold text-[var(--text)]">Itinerary:</span>
-              <span className="font-mono tabular-telemetry">
-                Train {train1 || "—"} ({format24h(scheduledArrival)})
+              <span>
+                {train1 ? resolveTrainName(train1, resolved?.train1Name) : "—"} (
+                <span className="font-mono tabular-telemetry">{format24h(scheduledArrival)}</span>)
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
-              <span className="font-mono font-bold text-[var(--action)] tabular-telemetry">
-                {station || "—"}
+              <span className="font-bold text-[var(--action)]">
+                {station ? resolveStationDisplayName(station, stationMeta?.stationName) : "—"}
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
-              <span className="font-mono tabular-telemetry">
-                Train {train2 || "—"} ({format24h(scheduledDeparture)})
+              <span>
+                {train2 ? resolveTrainName(train2, resolved?.train2Name) : "—"} (
+                <span className="font-mono tabular-telemetry">{format24h(scheduledDeparture)}</span>)
               </span>
             </div>
 

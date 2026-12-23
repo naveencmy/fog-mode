@@ -24,6 +24,10 @@ __pycache__/
 *.pyc
 *.pyo
 .aws-sam/
+21st-component-selection.md
+docs/21st-component-selection.md
+.tests/
+
 
 # LocalStack & Logs
 localstack_data/

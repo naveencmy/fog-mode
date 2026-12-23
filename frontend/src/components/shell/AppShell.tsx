@@ -161,7 +161,7 @@ export function AppShell({
       <div className="pointer-events-auto fixed bottom-3 left-1/2 z-40 -translate-x-1/2 pb-[env(safe-area-inset-bottom)] md:hidden">
         <Dock
           aria-label="Mobile navigation"
-          className="gap-1.5 border border-[var(--border)] bg-[var(--surface)]/92 px-2 py-1.5 shadow-lg backdrop-blur-md"
+          className="gap-1.5 border border-[var(--border)] bg-white/90 px-3 py-2 shadow-lg backdrop-blur-md"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;

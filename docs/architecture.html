@@ -8,13 +8,9 @@
     :root {
       --paper: #F4F8FA;
       --paper-2: #FFFFFF;
-      --surface-mist: #DDF3F8;
       --ink: #102F46;
       --muted: #426176;
-      --soft: #426176;
       --rule: rgba(16, 47, 70, 0.14);
-      --accent: #00658C;
-      --accent-tint: rgba(0, 101, 140, 0.08);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -51,12 +47,11 @@
   <div class="diagram-frame">
     <div class="header">
       <div class="title">FogLine — AWS Serverless &amp; Live Rail Telemetry Architecture</div>
-      <div class="subtitle">ap-south-1 · Event-Driven · P50/P90 Advisory</div>
+      <div class="subtitle">ap-south-1 · Official AWS Icons · P50/P90 Advisory</div>
     </div>
-
     <svg viewBox="-4 -4 988 448" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fogline-arch-title fogline-arch-desc">
       <title id="fogline-arch-title">FogLine Animated AWS Serverless Architecture</title>
-      <desc id="fogline-arch-desc">Animated three-tier AWS serverless architecture connecting the FogLine Commuter SPA through Amazon API Gateway and AWS Lambda (engine.py and recovery.py) to Amazon DynamoDB, Amazon EventBridge, Amazon SNS, AWS Secrets Manager, Open-Meteo, and IRCTC live feeds.</desc>
+      <desc id="fogline-arch-desc">Animated three-tier AWS serverless architecture using official AWS service icons and skillicons stack badges connecting the FogLine Commuter SPA through Amazon API Gateway and AWS Lambda to Amazon DynamoDB, Amazon EventBridge, Amazon SNS, AWS Secrets Manager, Open-Meteo, and IRCTC live feeds.</desc>
 
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -65,47 +60,6 @@
         <marker id="arrow-link" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#00658C" />
         </marker>
-
-        <!-- AWS Service Icon Badges (28x28) -->
-        <g id="icon-apigw">
-          <rect width="28" height="28" rx="6" fill="#E11D48" />
-          <path d="M7 9l4 5-4 5M21 9l-4 5 4 5M14 7v14" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-        </g>
-        <g id="icon-lambda">
-          <rect width="28" height="28" rx="6" fill="#D97706" />
-          <path d="M9 21l4.5-9.5L11 7h3l5 14h-2.7l-2-5.4L11.6 21H9z" fill="#FFFFFF" />
-        </g>
-        <g id="icon-ddb">
-          <rect width="28" height="28" rx="6" fill="#2563EB" />
-          <ellipse cx="14" cy="9" rx="7" ry="2.6" fill="none" stroke="#FFFFFF" stroke-width="1.6" />
-          <path d="M7 9v10c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V9M7 14c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6" fill="none" stroke="#FFFFFF" stroke-width="1.6" />
-        </g>
-        <g id="icon-sns">
-          <rect width="28" height="28" rx="6" fill="#DB2777" />
-          <circle cx="8" cy="14" r="2.2" fill="#FFFFFF" />
-          <circle cx="20" cy="8.5" r="2.2" fill="#FFFFFF" />
-          <circle cx="20" cy="19.5" r="2.2" fill="#FFFFFF" />
-          <path d="M10 13l8-3.8M10 15l8 3.8" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
-        </g>
-        <g id="icon-secrets">
-          <rect width="28" height="28" rx="6" fill="#DC2626" />
-          <rect x="8.5" y="13" width="11" height="8" rx="2" fill="none" stroke="#FFFFFF" stroke-width="1.7" />
-          <path d="M11 13v-2.5a3 3 0 0 1 6 0V13" fill="none" stroke="#FFFFFF" stroke-width="1.7" />
-        </g>
-        <g id="icon-eventbridge">
-          <rect width="28" height="28" rx="6" fill="#9333EA" />
-          <circle cx="14" cy="14" r="6.5" fill="none" stroke="#FFFFFF" stroke-width="1.7" />
-          <path d="M14 10.5V14l2.5 2" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" />
-        </g>
-        <g id="icon-client">
-          <rect width="28" height="28" rx="6" fill="#00658C" />
-          <rect x="6.5" y="8" width="15" height="10" rx="1.8" fill="none" stroke="#FFFFFF" stroke-width="1.6" />
-          <path d="M10.5 21h7" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
-        </g>
-        <g id="icon-feeds">
-          <rect width="28" height="28" rx="6" fill="#0E7490" />
-          <path d="M8 17.5a4 4 0 0 1 .8-7.9 5 5 0 0 1 9.6 1.2A3.5 3.5 0 0 1 18.5 17.5H8z" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" />
-        </g>
       </defs>
 
       <!-- Canvas Background -->
@@ -126,7 +80,7 @@
 
       <!-- Orthogonal Connectors + Animated Flow Pulses -->
       <!-- 1. Web App -> API Gateway -->
-      <path id="path-spa-api" d="M 238,118 H 314" fill="none" stroke="#00658C" stroke-width="1.6" marker-end="url(#arrow-link)" />
+      <path d="M 238,118 H 314" fill="none" stroke="#00658C" stroke-width="1.6" marker-end="url(#arrow-link)" />
       <circle r="3.2" fill="#4AC9D5">
         <animateMotion dur="2.2s" repeatCount="indefinite" path="M 238,118 H 314" />
       </circle>
@@ -134,42 +88,88 @@
       <text x="276" y="109" fill="#00658C" font-size="8.5" font-weight="700" text-anchor="middle">HTTPS / JSON</text>
 
       <!-- 2. API Gateway -> Lambda Risk Engine -->
-      <path id="path-api-lambda" d="M 460,164 V 206" fill="none" stroke="#00658C" stroke-width="1.6" marker-end="url(#arrow-link)" />
+      <path d="M 460,164 V 206" fill="none" stroke="#00658C" stroke-width="1.6" marker-end="url(#arrow-link)" />
       <circle r="3.2" fill="#00658C">
         <animateMotion dur="1.6s" repeatCount="indefinite" path="M 460,164 V 206" />
       </circle>
 
-      <!-- 3. EventBridge -> Lambda Risk Engine (upward orthogonal) -->
+      <!-- 3. EventBridge -> Lambda Risk Engine -->
       <path d="M 460,334 V 302" fill="none" stroke="#9333EA" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arrow)" />
 
-      <!-- 4. Lambda -> DynamoDB (right+up orthogonal) -->
+      <!-- 4. Lambda -> DynamoDB -->
       <path d="M 606,232 H 636 Q 644,232 644,224 V 96 Q 644,88 652,88 H 684" fill="none" stroke="#2563EB" stroke-width="1.4" marker-end="url(#arrow)" />
       <circle r="2.8" fill="#2563EB">
         <animateMotion dur="2.8s" repeatCount="indefinite" path="M 606,232 H 636 Q 644,232 644,224 V 96 Q 644,88 652,88 H 684" />
       </circle>
 
-      <!-- 5. Lambda -> Live Feeds (right+up orthogonal) -->
+      <!-- 5. Lambda -> Live Feeds -->
       <path d="M 606,252 H 646 Q 654,252 654,244 V 200 Q 654,192 662,192 H 684" fill="none" stroke="#0E7490" stroke-width="1.4" marker-end="url(#arrow-link)" />
       <circle r="2.8" fill="#4AC9D5">
         <animateMotion dur="2.4s" repeatCount="indefinite" path="M 606,252 H 646 Q 654,252 654,244 V 200 Q 654,192 662,192 H 684" />
       </circle>
 
-      <!-- 6. Lambda -> Secrets & SNS (right+down orthogonal, dashed) -->
+      <!-- 6. Lambda -> Secrets & SNS -->
       <path d="M 606,274 H 636 Q 644,274 644,282 V 326 Q 644,334 652,334 H 684" fill="none" stroke="#DB2777" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)" />
 
       <!-- 7. Web App <-> Client Store -->
-      <line x1="138" y1="184" x2="138" y2="236" stroke="#426176" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)" />
+      <line x1="138" y1="194" x2="138" y2="236" stroke="#426176" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)" />
 
       <!-- ==================== NODES ==================== -->
-      <!-- Client Node 1: FogLine Web App -->
-      <rect x="38" y="64" width="200" height="120" rx="10" fill="#FFFFFF" stroke="rgba(16,47,70,0.18)" stroke-width="1.2" />
-      <rect x="38" y="64" width="200" height="36" rx="10" fill="#DDF3F8" />
-      <use href="#icon-client" x="48" y="68" />
-      <text x="86" y="86" fill="#102F46" font-size="11" font-weight="700">FogLine Commuter SPA</text>
-      <text x="138" y="118" fill="#426176" font-size="9.5" text-anchor="middle">React 19 · Vite · Tailwind CSS</text>
-      <text x="138" y="136" fill="#426176" font-size="9.5" text-anchor="middle">3D Junction + Leaflet Rail Map</text>
-      <text x="138" y="154" fill="#426176" font-size="9.5" text-anchor="middle">Monitored Journeys Hub</text>
-      <text x="138" y="172" fill="#00658C" font-size="9" font-weight="700" text-anchor="middle">Vercel CDN · 03 Aqua Clarity</text>
+      <!-- Client Node 1: FogLine Web App + Skillicons Stack -->
+      <rect x="38" y="64" width="200" height="130" rx="10" fill="#FFFFFF" stroke="rgba(16,47,70,0.18)" stroke-width="1.2" />
+      <rect x="38" y="64" width="200" height="32" rx="10" fill="#DDF3F8" />
+      <text x="138" y="84" fill="#102F46" font-size="11" font-weight="700" text-anchor="middle">FogLine Commuter SPA</text>
+      <text x="138" y="114" fill="#426176" font-size="9.5" text-anchor="middle">3D Junction + Leaflet Rail Map</text>
+      <text x="138" y="130" fill="#426176" font-size="9.5" text-anchor="middle">Monitored Journeys Hub</text>
+      <text x="138" y="145" fill="#00658C" font-size="8.5" font-weight="700" text-anchor="middle">Vercel CDN · 03 Aqua Clarity</text>
+      <svg x="48" y="152" width="180" height="28" viewBox="0 0 1756 256"><g transform="translate(0, 0)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" fill="none" viewBox="0 0 256 256"><rect width="256" height="256" fill="#242938" rx="60"/><path fill="#00D8FF" d="M128.001 146.951C138.305 146.951 146.657 138.598 146.657 128.295C146.657 117.992 138.305 109.639 128.001 109.639C117.698 109.639 109.345 117.992 109.345 128.295C109.345 138.598 117.698 146.951 128.001 146.951Z"/><path fill-rule="evenodd" stroke="#00D8FF" stroke-width="8.911" d="M128.002 90.3633C153.05 90.3633 176.319 93.9575 193.864 99.9976C215.003 107.275 228 118.306 228 128.295C228 138.704 214.226 150.423 191.525 157.944C174.363 163.63 151.779 166.598 128.002 166.598C103.624 166.598 80.5389 163.812 63.1834 157.881C41.2255 150.376 28 138.506 28 128.295C28 118.387 40.4096 107.441 61.2515 100.175C78.8617 94.0353 102.705 90.3633 127.998 90.3633H128.002Z" clip-rule="evenodd"/><path fill-rule="evenodd" stroke="#00D8FF" stroke-width="8.911" d="M94.9811 109.438C107.495 87.7402 122.232 69.3783 136.23 57.1971C153.094 42.5206 169.144 36.7728 177.796 41.7623C186.813 46.9623 190.084 64.7496 185.259 88.1712C181.614 105.879 172.9 126.925 161.021 147.523C148.842 168.641 134.897 187.247 121.09 199.315C103.619 214.587 86.7284 220.114 77.8833 215.013C69.3003 210.067 66.0181 193.846 70.1356 172.161C73.6145 153.838 82.3451 131.349 94.977 109.438L94.9811 109.438Z" clip-rule="evenodd"/><path fill-rule="evenodd" stroke="#00D8FF" stroke-width="8.911" d="M95.0123 147.578C82.4633 125.904 73.9194 103.962 70.3531 85.7517C66.0602 63.8109 69.0954 47.0355 77.7401 42.0315C86.7485 36.8163 103.792 42.866 121.674 58.7437C135.194 70.7479 149.077 88.8052 160.99 109.383C173.204 130.481 182.358 151.856 185.919 169.844C190.425 192.608 186.778 210.001 177.941 215.116C169.367 220.08 153.676 214.825 136.945 200.427C122.809 188.263 107.685 169.468 95.0123 147.578Z" clip-rule="evenodd"/></svg>
+        </g>
+         
+        <g transform="translate(300, 0)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" fill="none" viewBox="0 0 256 256"><rect width="256" height="256" fill="#007ACC" rx="60"/><path fill="#fff" d="M56.6112 128.849L56.5299 139.333H73.1902H89.8505L89.8505 186.673V234.012H101.635H113.419V186.673L113.419 139.333H130.079H146.739V129.052C146.739 123.363 146.618 118.609 146.455 118.487C146.333 118.325 126.056 118.243 101.472 118.284L56.7331 118.406L56.6112 128.849Z"/><path fill="#fff" d="M206.567 118.108C213.068 119.734 218.026 122.619 222.577 127.332C224.934 129.852 228.428 134.444 228.713 135.541C228.794 135.866 217.66 143.343 210.915 147.528C210.671 147.691 209.695 146.634 208.598 145.009C205.307 140.214 201.853 138.141 196.57 137.776C188.809 137.247 183.811 141.311 183.852 148.097C183.852 150.088 184.136 151.266 184.949 152.892C186.655 156.427 189.825 158.54 199.781 162.847C218.107 170.731 225.949 175.932 230.826 183.327C236.271 191.576 237.49 204.742 233.792 214.535C229.729 225.181 219.651 232.414 205.469 234.812C201.081 235.584 190.678 235.462 185.965 234.609C175.684 232.78 165.932 227.701 159.918 221.037C157.561 218.436 152.969 211.65 153.254 211.162C153.375 211 154.432 210.35 155.61 209.659C156.748 209.009 161.056 206.53 165.119 204.173L172.474 199.906L174.018 202.182C176.172 205.473 180.885 209.984 183.73 211.487C191.897 215.795 203.113 215.185 208.639 210.228C210.996 208.074 211.971 205.839 211.971 202.548C211.971 199.581 211.605 198.281 210.061 196.046C208.07 193.202 204.007 190.804 192.466 185.806C179.26 180.117 173.571 176.582 168.37 170.974C165.363 167.724 162.518 162.522 161.34 158.174C160.365 154.558 160.121 145.496 160.893 141.839C163.615 129.08 173.246 120.181 187.143 117.539C191.654 116.686 202.137 117.011 206.567 118.108Z"/></svg>
+        </g>
+         
+        <g transform="translate(600, 0)">
+          <svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="256" height="256" rx="60" fill="#242938"/>
+<path d="M227.088 57.6016L133.256 225.389C131.318 228.854 126.341 228.874 124.375 225.427L28.6823 57.6177C26.54 53.861 29.7524 49.3105 34.0096 50.0715L127.942 66.8613C128.541 66.9684 129.155 66.9674 129.754 66.8582L221.722 50.0955C225.965 49.3222 229.192 53.8374 227.088 57.6016Z" fill="url(#skill-stack-paint0_linear_307_179)"/>
+<path d="M172.687 28.0492L103.249 41.6554C102.107 41.879 101.262 42.8462 101.194 44.007L96.9221 116.148C96.8216 117.847 98.3821 119.166 100.04 118.783L119.373 114.322C121.182 113.905 122.816 115.498 122.445 117.317L116.701 145.443C116.314 147.336 118.092 148.954 119.94 148.393L131.881 144.765C133.732 144.203 135.511 145.826 135.119 147.721L125.991 191.9C125.42 194.664 129.096 196.171 130.629 193.801L131.653 192.219L188.235 79.2992C189.183 77.4085 187.549 75.2526 185.472 75.6534L165.573 79.494C163.703 79.8545 162.112 78.113 162.639 76.2834L175.628 31.2582C176.156 29.4255 174.559 27.6825 172.687 28.0492Z" fill="url(#skill-stack-paint1_linear_307_179)"/>
+<defs>
+<linearGradient id="skill-stack-paint0_linear_307_179" x1="26.3459" y1="44.075" x2="143.127" y2="202.673" gradientUnits="userSpaceOnUse">
+<stop stop-color="#41D1FF"/>
+<stop offset="1" stop-color="#BD34FE"/>
+</linearGradient>
+<linearGradient id="skill-stack-paint1_linear_307_179" x1="122.551" y1="31.7433" x2="143.676" y2="176.66" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFEA83"/>
+<stop offset="0.0833333" stop-color="#FFDD35"/>
+<stop offset="1" stop-color="#FFA800"/>
+</linearGradient>
+</defs>
+</svg>
+
+        </g>
+         
+        <g transform="translate(900, 0)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" fill="none" viewBox="0 0 256 256"><rect width="256" height="256" fill="#242938" rx="60"/><path fill="url(#skill-stack-paint0_linear_2_119)" fill-rule="evenodd" d="M83 110C88.9991 86.0009 104.001 74 128 74C164 74 168.5 101 186.5 105.5C198.501 108.501 209 104.001 218 92C212.001 115.999 196.999 128 173 128C137 128 132.5 101 114.5 96.5C102.499 93.4991 92 97.9991 83 110ZM38 164C43.9991 140.001 59.0009 128 83 128C119 128 123.5 155 141.5 159.5C153.501 162.501 164 158.001 173 146C167.001 169.999 151.999 182 128 182C92 182 87.5 155 69.5 150.5C57.4991 147.499 47 151.999 38 164Z" clip-rule="evenodd"/><defs><linearGradient id="skill-stack-paint0_linear_2_119" x1="86.5" x2="163.5" y1="74" y2="185.5" gradientUnits="userSpaceOnUse"><stop stop-color="#32B1C1"/><stop offset="1" stop-color="#14C6B7"/></linearGradient></defs></svg>
+        </g>
+         
+        <g transform="translate(1200, 0)">
+          <svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="256" height="256" rx="60" fill="#242938"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M93.213 222.94L50 48L223.23 97.874L93.213 222.94Z" stroke="white" stroke-width="4" stroke-miterlimit="10" stroke-linejoin="round"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M136.583 72.9419L158.174 160.438L71.6071 135.493L136.583 72.9419Z" stroke="white" stroke-width="4" stroke-miterlimit="10" stroke-linejoin="round"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M115.103 147.36L104.379 103.895L147.387 116.241L115.103 147.36Z" stroke="white" stroke-width="4" stroke-miterlimit="10" stroke-linejoin="round"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M93.6509 60.4829L104.375 103.948L61.3669 91.6019L93.6509 60.4829Z" stroke="white" stroke-width="4" stroke-miterlimit="10" stroke-linejoin="round"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M179.663 85.2598L190.387 128.725L147.379 116.379L179.663 85.2598Z" stroke="white" stroke-width="4" stroke-miterlimit="10" stroke-linejoin="round"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M115.108 147.39L125.832 190.855L82.824 178.509L115.108 147.39Z" stroke="white" stroke-width="4" stroke-miterlimit="10" stroke-linejoin="round"/>
+</svg>
+
+        </g>
+         
+        <g transform="translate(1500, 0)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" fill="none" viewBox="0 0 256 256"><rect width="256" height="256" fill="#242938" rx="60"/><path fill="url(#skill-stack-paint0_linear_2_47)" d="M127.279 29C76.5066 29 79.6772 51.018 79.6772 51.018L79.7338 73.8284H128.185V80.6772H60.4893C60.4893 80.6772 28 76.9926 28 128.222C28 179.452 56.3573 177.636 56.3573 177.636H73.2812V153.863C73.2812 153.863 72.369 125.506 101.186 125.506H149.24C149.24 125.506 176.239 125.942 176.239 99.4123V55.5461C176.239 55.5461 180.338 29 127.279 29ZM100.563 44.339C105.384 44.339 109.28 48.2351 109.28 53.0556C109.28 57.8761 105.384 61.7723 100.563 61.7723C95.7426 61.7723 91.8465 57.8761 91.8465 53.0556C91.8465 48.2351 95.7426 44.339 100.563 44.339Z"/><path fill="url(#skill-stack-paint1_linear_2_47)" d="M128.721 227.958C179.493 227.958 176.323 205.941 176.323 205.941L176.266 183.13H127.815V176.281H195.511C195.511 176.281 228 179.966 228 128.736C228 77.5062 199.643 79.323 199.643 79.323H182.719V103.096C182.719 103.096 183.631 131.453 154.814 131.453H106.76C106.76 131.453 79.7607 131.016 79.7607 157.546V201.412C79.7607 201.412 75.6615 227.958 128.721 227.958ZM155.437 212.619C150.616 212.619 146.72 208.723 146.72 203.903C146.72 199.082 150.616 195.186 155.437 195.186C160.257 195.186 164.154 199.082 164.154 203.903C164.154 208.723 160.257 212.619 155.437 212.619Z"/><defs><linearGradient id="skill-stack-paint0_linear_2_47" x1="47.22" x2="146.333" y1="46.896" y2="145.02" gradientUnits="userSpaceOnUse"><stop stop-color="#387EB8"/><stop offset="1" stop-color="#366994"/></linearGradient><linearGradient id="skill-stack-paint1_linear_2_47" x1="108.056" x2="214.492" y1="109.905" y2="210.522" gradientUnits="userSpaceOnUse"><stop stop-color="#FFE052"/><stop offset="1" stop-color="#FFC331"/></linearGradient></defs></svg>
+        </g></svg>
 
       <!-- Client Node 2: Resilient Cache -->
       <rect x="38" y="236" width="200" height="92" rx="10" fill="#FFFFFF" stroke="rgba(16,47,70,0.18)" stroke-width="1.2" />
@@ -179,49 +179,82 @@
 
       <!-- AWS Node 3: Amazon API Gateway -->
       <rect x="314" y="64" width="292" height="100" rx="10" fill="#FFFFFF" stroke="rgba(16,47,70,0.18)" stroke-width="1.2" />
-      <rect x="314" y="64" width="292" height="36" rx="10" fill="#DDF3F8" />
-      <use href="#icon-apigw" x="324" y="68" />
-      <text x="362" y="86" fill="#102F46" font-size="11" font-weight="700">Amazon API Gateway (HTTP API)</text>
-      <text x="460" y="118" fill="#426176" font-size="9.5" text-anchor="middle">/trips · /stations · /resolve-journey</text>
+      <rect x="314" y="64" width="292" height="38" rx="10" fill="#DDF3F8" />
+      <svg x="322" y="68" width="30" height="30" viewBox="0 0 64 64"><g id="aws-apigw-Icon-Architecture/48/Arch_Amazon-API-Gateway_48">
+<g id="aws-apigw-Icon-Architecture-BG/48/Networking-Content-Delivery">
+<rect id="aws-apigw-Rectangle" width="64" height="64" fill="#8C4FFF"/>
+</g>
+<g id="aws-apigw-Icon-Service/48/Amazon-API-Gateway_48">
+<path id="aws-apigw-Amazon-API-Gateway_Icon_48_Squid" fill-rule="evenodd" clip-rule="evenodd" d="M28 43.9999H31V41.9999H28V43.9999ZM33 43.9999H36V41.9999H33V43.9999ZM28 21.9998H31V19.9998H28V21.9998ZM33 21.9998H36V19.9998H33V21.9998ZM22 12.7408L12 18.5738V46.382L22 51.382V12.7408ZM24 19.9998H26V21.9998H24V41.9999H26V43.9999H24V53C24 53.347 23.82 53.668 23.525 53.851C23.365 53.95 23.183 54 23 54C22.847 54 22.694 53.965 22.553 53.895L10.553 47.895C10.214 47.725 10 47.379 10 47V17.9998C10 17.6448 10.188 17.3148 10.496 17.1358L22.496 10.1358C22.805 9.95575 23.188 9.95475 23.498 10.1328C23.809 10.3108 24 10.6418 24 10.9998V19.9998ZM52 18.5738L42 12.7408V51.382L52 46.382V18.5738ZM54 17.9998V47C54 47.379 53.786 47.725 53.447 47.895L41.447 53.895C41.306 53.965 41.153 54 41 54C40.817 54 40.635 53.95 40.475 53.851C40.18 53.668 40 53.347 40 53V43.9999H38V41.9999H40V21.9998H38V19.9998H40V10.9998C40 10.6418 40.191 10.3108 40.502 10.1328C40.812 9.95575 41.195 9.95575 41.504 10.1358L53.504 17.1358C53.812 17.3148 54 17.6448 54 17.9998ZM34.939 27.3419L33.061 26.6578L29.061 37.6579L30.939 38.3419L34.939 27.3419ZM39.707 32.7069C40.098 32.3159 40.098 31.6839 39.707 31.2929L36.707 28.2929L35.293 29.7069L37.586 31.9999L35.293 34.2929L36.707 35.7069L39.707 32.7069ZM27.293 35.7069L24.293 32.7069C23.902 32.3159 23.902 31.6839 24.293 31.2929L27.293 28.2929L28.707 29.7069L26.414 31.9999L28.707 34.2929L27.293 35.7069Z" fill="white"/>
+</g>
+</g></svg>
+      <text x="362" y="87" fill="#102F46" font-size="11" font-weight="700">Amazon API Gateway (HTTP)</text>
+      <text x="460" y="119" fill="#426176" font-size="9.5" text-anchor="middle">/trips · /stations · /resolve-journey</text>
       <text x="460" y="136" fill="#426176" font-size="9.5" text-anchor="middle">/evaluate-trip · /v1/suggestions/recovery</text>
-      <text x="460" y="154" fill="#00658C" font-size="9" font-weight="700" text-anchor="middle">/healthz · /readyz · CORS Allowlist</text>
+      <text x="460" y="153" fill="#00658C" font-size="9" font-weight="700" text-anchor="middle">/healthz · /readyz · CORS Allowlist</text>
 
       <!-- AWS Node 4 (Focal Accent): AWS Lambda Risk Engine -->
       <rect x="314" y="206" width="292" height="96" rx="10" fill="rgba(0,101,140,0.08)" stroke="#00658C" stroke-width="1.8" />
-      <use href="#icon-lambda" x="324" y="216" />
-      <text x="362" y="234" fill="#00658C" font-size="11.5" font-weight="800">AWS Lambda — Risk Engine</text>
-      <text x="460" y="260" fill="#102F46" font-size="9.5" font-weight="600" text-anchor="middle">engine.py (Pure) + recovery.py (P50/P90)</text>
-      <text x="460" y="278" fill="#426176" font-size="9.5" text-anchor="middle">Mobility Walk Scaling &amp; Fog Velocity Decay</text>
-      <text x="460" y="294" fill="#426176" font-size="9" text-anchor="middle">Python 3.12 · 256 MB · 15s Timeout</text>
+      <svg x="322" y="214" width="30" height="30" viewBox="0 0 64 64"><g id="aws-lambda-Icon-Architecture/48/Arch_AWS-Lambda_48" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <g id="aws-lambda-Icon-Architecture-BG/48/Compute" fill="#ED7100">
+            <rect id="aws-lambda-Rectangle" x="0" y="0" width="64" height="64"></rect>
+        </g>
+        <path d="M22.6794094,52 L13.5740701,52 L23.8376189,30.41 L28.3997494,39.861 L22.6794094,52 Z M24.7269406,27.667 C24.5606285,27.321 24.2120702,27.103 23.8306478,27.103 L23.8276601,27.103 C23.4452418,27.104 23.0966835,27.325 22.9323632,27.672 L11.0973143,52.569 C10.9499239,52.879 10.9708374,53.243 11.1540795,53.534 C11.3353298,53.824 11.6540117,54 11.9955989,54 L23.309802,54 C23.695208,54 24.0447622,53.777 24.2100784,53.428 L30.4044577,40.284 C30.5329264,40.01 30.5319305,39.692 30.3994783,39.42 L24.7269406,27.667 Z M51.0082382,52 L41.985557,52 L26.9547262,19.578 C26.7914017,19.226 26.4388599,19 26.0524581,19 L20.1279625,19 L20.1349337,12 L31.8146251,12 L46.7747483,44.42 C46.9380728,44.774 47.2906147,45 47.6790082,45 L51.0082382,45 L51.0082382,52 Z M52.0041191,43 L48.3143803,43 L33.354257,10.58 C33.1909326,10.226 32.8383907,10 32.450993,10 L19.1400486,10 C18.5913182,10 18.1451636,10.447 18.1441677,10.999 L18.1362006,19.999 C18.1362006,20.265 18.2407681,20.519 18.4269979,20.707 C18.6142235,20.895 18.8671772,21 19.1310857,21 L25.4170861,21 L40.4479168,53.422 C40.6112413,53.774 40.9627873,54 41.350185,54 L52.0041191,54 C52.5548412,54 53,53.552 53,53 L53,44 C53,43.448 52.5548412,43 52.0041191,43 L52.0041191,43 Z" id="aws-lambda-AWS-Lambda_Icon_48_Squid" fill="#FFFFFF"></path>
+    </g></svg>
+      <text x="362" y="233" fill="#00658C" font-size="11.5" font-weight="800">AWS Lambda — Risk Engine</text>
+      <text x="460" y="259" fill="#102F46" font-size="9.5" font-weight="600" text-anchor="middle">engine.py (Pure) + recovery.py (P50/P90)</text>
+      <text x="460" y="277" fill="#426176" font-size="9.5" text-anchor="middle">Mobility Walk Scaling &amp; Fog Velocity Decay</text>
+      <text x="460" y="293" fill="#426176" font-size="9" text-anchor="middle">Python 3.12 · Mangum ASGI · 15s Timeout</text>
 
       <!-- AWS Node 5: Amazon EventBridge -->
       <rect x="314" y="334" width="292" height="68" rx="10" fill="#FFFFFF" stroke="rgba(16,47,70,0.18)" stroke-width="1.2" />
-      <use href="#icon-eventbridge" x="324" y="346" />
-      <text x="362" y="364" fill="#102F46" font-size="11" font-weight="700">Amazon EventBridge</text>
-      <text x="362" y="382" fill="#426176" font-size="9.5">5-min Scheduled Corridor Sweep</text>
+      <svg x="322" y="344" width="30" height="30" viewBox="0 0 64 64"><g id="aws-eb-Icon-Architecture/48/Arch_Amazon-EventBridge_48" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <g id="aws-eb-Icon-Architecture-BG/48/Application-Integration" fill="#E7157B">
+            <rect id="aws-eb-Rectangle" x="0" y="0" width="64" height="64"></rect>
+        </g>
+        <path d="M43.2617752,52 C41.6961147,52 40.4226302,50.736 40.4226302,49.182 C40.4226302,47.628 41.6961147,46.364 43.2617752,46.364 C44.8274357,46.364 46.1009202,47.628 46.1009202,49.182 C46.1009202,50.736 44.8274357,52 43.2617752,52 L43.2617752,52 Z M36.5437415,39 L28.4000902,39 L24.3277608,32 L28.4000902,25 L36.5437415,25 L40.6160709,32 L36.5437415,39 Z M22.7459802,17.636 C21.1803197,17.636 19.9058277,16.372 19.9058277,14.818 C19.9058277,13.264 21.1803197,12 22.7459802,12 C24.3106333,12 25.5851253,13.264 25.5851253,14.818 C25.5851253,16.372 24.3106333,17.636 22.7459802,17.636 L22.7459802,17.636 Z M43.2617752,44.364 C42.7197383,44.364 42.206919,44.473 41.7192872,44.636 L38.6161763,39.438 L42.6522355,32.5 C42.8315712,32.19 42.8315712,31.81 42.6522355,31.5 L37.9975691,23.5 C37.8182335,23.19 37.4857573,23 37.125071,23 L28.8010766,23 L26.0243968,18.349 C26.9865627,17.468 27.6001324,16.217 27.6001324,14.818 C27.6001324,12.162 25.4229172,10 22.7459802,10 C20.0680358,10 17.8908206,12.162 17.8908206,14.818 C17.8908206,17.475 20.0680358,19.636 22.7459802,19.636 C23.2880172,19.636 23.8008365,19.527 24.2884682,19.364 L26.8535722,23.659 L22.2926036,31.5 C22.1122605,31.81 22.1122605,32.19 22.2926036,32.5 L26.9462626,40.5 C27.1255982,40.81 27.4580744,41 27.8187607,41 L37.125071,41 C37.1512661,41 37.1754462,40.992 37.1996263,40.99 L39.9833586,45.651 C39.0211927,46.532 38.4076231,47.783 38.4076231,49.182 C38.4076231,51.838 40.5848382,54 43.2617752,54 C45.9387122,54 48.1159273,51.838 48.1159273,49.182 C48.1159273,46.525 45.9387122,44.364 43.2617752,44.364 L43.2617752,44.364 Z M47.9335692,25.636 C46.3679087,25.636 45.0934167,24.372 45.0934167,22.818 C45.0934167,21.264 46.3679087,20 47.9335692,20 C49.4982222,20 50.7727142,21.264 50.7727142,22.818 C50.7727142,24.372 49.4982222,25.636 47.9335692,25.636 L47.9335692,25.636 Z M50.9792525,26.539 C52.0734013,25.655 52.7877213,24.325 52.7877213,22.818 C52.7877213,20.162 50.6105062,18 47.9335692,18 C47.2958194,18 46.6903098,18.13 46.1331603,18.353 L43.4048407,14.432 C43.21543,14.162 42.9051189,14 42.5746578,14 L33.5071257,14 L33.5071257,16 L42.0467259,16 L44.4576819,19.466 C43.6083564,20.334 43.0784096,21.515 43.0784096,22.818 C43.0784096,25.475 45.2556247,27.636 47.9335692,27.636 C48.3678032,27.636 48.7818872,27.561 49.1838811,27.454 L51.8295855,32 L47.9809219,38.616 L49.725918,39.616 L53.8647426,32.5 C54.0450858,32.19 54.0450858,31.81 53.8647426,31.5 L50.9792525,26.539 Z M17.7084624,43.636 C16.1428019,43.636 14.8683099,42.372 14.8683099,40.818 C14.8683099,39.264 16.1428019,38 17.7084624,38 C19.2731155,38 20.5476075,39.264 20.5476075,40.818 C20.5476075,42.372 19.2731155,43.636 17.7084624,43.636 L17.7084624,43.636 Z M20.6221627,44.647 C21.7928819,43.767 22.5626146,42.386 22.5626146,40.818 C22.5626146,38.162 20.3853994,36 17.7084624,36 C17.00724,36 16.3443026,36.155 15.742823,36.421 L13.1706664,32 L17.6429747,24.311 L15.8979785,23.311 L11.1345017,31.5 C10.9551661,31.81 10.9551661,32.19 11.1345017,32.5 L14.1086522,37.614 C13.337912,38.468 12.8533028,39.583 12.8533028,40.818 C12.8533028,43.475 15.030518,45.636 17.7084624,45.636 C18.0762012,45.636 18.4308425,45.588 18.7744012,45.511 L21.5954112,49.568 C21.7838143,49.838 22.0931179,50 22.4245866,50 L31.4921186,50 L31.4921186,48 L22.9545335,48 L20.6221627,44.647 Z" id="aws-eb-AWS-EventBridge_Icon_48_Squid" fill="#FFFFFF"></path>
+    </g></svg>
+      <text x="362" y="363" fill="#102F46" font-size="11" font-weight="700">Amazon EventBridge</text>
+      <text x="362" y="381" fill="#426176" font-size="9.5">5-min Scheduled Corridor Sweep</text>
 
       <!-- Data Node 6: Amazon DynamoDB -->
       <rect x="684" y="52" width="256" height="82" rx="10" fill="#FFFFFF" stroke="rgba(16,47,70,0.18)" stroke-width="1.2" />
-      <use href="#icon-ddb" x="694" y="64" />
-      <text x="732" y="82" fill="#102F46" font-size="11" font-weight="700">Amazon DynamoDB</text>
-      <text x="732" y="100" fill="#426176" font-size="9.5">TripsTable · StationsTable</text>
-      <text x="732" y="116" fill="#426176" font-size="9">PAY_PER_REQUEST Billing</text>
+      <svg x="692" y="62" width="30" height="30" viewBox="0 0 64 64"><g id="aws-ddb-Icon-Architecture/48/Arch_Amazon-DynamoDB_48" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <g id="aws-ddb-Icon-Architecture-BG/48/Database" fill="#C925D1">
+            <rect id="aws-ddb-Rectangle" x="0" y="0" width="64" height="64"></rect>
+        </g>
+        <path d="M46.5858287,25.2492763 L43.0008475,25.2492763 C42.6728493,25.2492763 42.3658509,25.086523 42.1788519,24.8145936 C41.9918528,24.5416533 41.9488531,24.1939071 42.0648525,23.8835638 L44.5578394,17.162156 L35.6448862,17.162156 L31.5539077,26.2601663 L36.0008843,26.2601663 C36.3218827,26.2601663 36.6238811,26.4158434 36.8128801,26.6806966 C36.9998791,26.943528 37.0518788,27.2821762 36.9488794,27.5904976 L33.2888986,38.6910812 L46.5858287,25.2492763 Z M49.7068123,24.9530855 L31.7079069,43.1491063 C31.5159079,43.3442081 31.2589093,43.4452971 31.0009106,43.4452971 C30.8189116,43.4452971 30.6379125,43.3957635 30.4759134,43.2946744 C30.0809155,43.0480173 29.9049164,42.5597574 30.0529156,42.1149658 L34.6128916,28.2819464 L30.0009159,28.2819464 C29.6609177,28.2819464 29.3449193,28.1070624 29.1599203,27.8189588 C28.9769213,27.5288333 28.9499214,27.1659238 29.0909207,26.8525479 L34.0908944,15.7327574 C34.2528935,15.3718697 34.6078917,15.1403759 35.0008896,15.1403759 L46.0008318,15.1403759 C46.32883,15.1403759 46.6358284,15.3031292 46.8228274,15.5750586 C47.0098265,15.8479989 47.0528262,16.1957451 46.9378268,16.5060883 L44.44384,23.2274962 L48.999816,23.2274962 C49.4038139,23.2274962 49.769812,23.4741534 49.9238111,23.8512154 C50.0788103,24.2292882 49.9928108,24.663971 49.7068123,24.9530855 L49.7068123,24.9530855 Z M41.0008581,44.2196388 C38.2908723,46.1059597 33.3138985,47.1016863 28.5329236,47.1016863 C23.7169489,47.1016863 18.6959753,46.0928181 15.9999895,44.1781923 L16.0009895,47.9943023 C16.0009895,49.6582273 20.7689644,51.9782199 28.5329236,51.9782199 C36.0278842,51.9782199 41.0008581,49.2761108 41.0008581,47.4888572 L41.0008581,44.2196388 Z M43.0648472,40.9504204 C43.0648472,41.1374351 43.0328474,41.3173735 43.0008475,41.4963011 L43.0008475,47.4888572 C43.0008475,51.0795387 36.5108817,54 28.5329236,54 C21.6299599,54 14.6619965,52.1106465 14.0599997,48.4997473 L14.001,48.4997473 L14,43.4452971 L14,30.3037265 L14,16.1512659 L14.001,16.1512659 C14.001,12.1552176 21.4879606,10 28.5329236,10 C32.4739029,10 36.262883,10.6398934 38.9298689,11.755916 L38.163873,13.6240408 C35.7318858,12.6050636 32.2209042,12.0217801 28.5329236,12.0217801 C20.7689644,12.0217801 16.0009895,14.4266875 16.0009895,16.1512659 C16.0009895,17.8758443 20.7689644,20.2807517 28.5329236,20.2807517 C28.7279226,20.2807517 28.9319215,20.2817626 29.1289205,20.2736755 L29.2069201,22.2934338 C28.9819212,22.3025318 28.7579224,22.3025318 28.5329236,22.3025318 C23.7159489,22.3025318 18.6959753,21.2936636 15.9999895,19.3790378 L15.9999895,23.7369848 L16.0009895,23.7369848 L16.0009895,23.7541699 C16.0059895,24.2838763 16.4899869,24.8974866 17.3649823,25.4736939 C19.3469719,26.7615678 22.9149531,27.642053 26.9039322,27.8250241 L26.8129326,29.8447824 C22.6869543,29.6547351 19.0629734,28.7762717 16.7269857,27.4287552 C16.4169873,27.7269678 16.0009895,28.4851353 16.0009895,28.8955567 C16.0009895,30.6201351 20.7689644,33.0250425 28.5329236,33.0250425 C29.2709197,33.0250425 29.9979159,32.9997703 30.6949122,32.9502366 L30.8359115,34.9669623 C30.0919154,35.0205394 29.3169195,35.0468226 28.5329236,35.0468226 C23.7159489,35.0468226 18.6959753,34.0379543 15.9999895,32.1233286 L15.9999895,35.7928594 L16.0009895,35.7928594 C16.0059895,36.339751 16.4899869,36.9533612 17.3649823,37.5295685 C19.6329704,39.0044571 23.9139479,39.9233562 28.5329236,39.9233562 L28.8629219,39.9233562 L28.8629219,41.9451362 L28.5329236,41.9451362 C23.7549487,41.9451362 18.6729754,40.9372789 16.0009895,39.4017369 C15.6789912,39.6999495 16.0009895,40.4126269 16.0009895,40.9504204 C16.0009895,42.6749989 20.7689644,45.0799063 28.5329236,45.0799063 C36.2978828,45.0799063 41.0648577,42.6749989 41.0648577,40.9504204 C41.0648577,40.3408537 40.4658609,39.7757662 39.9728635,39.4118458 C39.5638656,39.658503 39.113868,39.8950512 38.6008707,40.1113817 L37.8328747,38.2442678 C38.3638719,38.0208611 38.8228695,37.7812802 39.1968675,37.5326012 C40.2978617,36.798695 41.0008581,35.7544456 41.0008581,35.3581767 L43.0008475,35.3581767 C43.0008475,36.2983045 42.3798508,37.3051509 41.583855,38.1330699 C42.7758487,39.1732757 43.0648472,40.2114598 43.0648472,40.9504204 L43.0648472,40.9504204 Z M17.1419835,48.3885494 C17.9329793,48.796949 18.8579745,49.1608694 19.893969,49.4691908 L20.457966,47.5292928 C19.5419709,47.2573634 18.7319751,46.9399439 18.0519787,46.5881542 L17.1419835,48.3885494 Z M19.893969,37.3385103 L20.457966,35.3996232 C19.5419709,35.1266829 18.7319751,34.8102743 18.0519787,34.4584846 L17.1419835,36.2578689 C17.9329793,36.6672793 18.8579745,37.0301889 19.893969,37.3385103 L19.893969,37.3385103 Z M17.1419835,24.1281992 L18.0519787,22.3278041 C18.7319751,22.6795938 19.5419709,22.9960024 20.457966,23.2689427 L19.893969,25.2088407 C18.8579745,24.9005192 17.9329793,24.5365988 17.1419835,24.1281992 L17.1419835,24.1281992 Z" id="aws-ddb-Amazon-DynamoDB_Icon_48_Squid" fill="#FFFFFF"></path>
+    </g></svg>
+      <text x="732" y="81" fill="#102F46" font-size="11" font-weight="700">Amazon DynamoDB</text>
+      <text x="732" y="99" fill="#426176" font-size="9.5">TripsTable · StationsTable</text>
+      <text x="732" y="115" fill="#426176" font-size="9">PAY_PER_REQUEST Billing</text>
 
       <!-- Data Node 7: Live Weather & Rail Feeds -->
       <rect x="684" y="156" width="256" height="84" rx="10" fill="#FFFFFF" stroke="rgba(16,47,70,0.18)" stroke-width="1.2" />
-      <use href="#icon-feeds" x="694" y="168" />
+      <rect x="692" y="168" width="30" height="30" rx="6" fill="#0E7490" />
+      <path d="M699 187.5a4 4 0 0 1 .8-7.9 5 5 0 0 1 9.6 1.2 3.5 3.5 0 0 1 .1 6.7h-10.5z" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" />
       <text x="732" y="186" fill="#102F46" font-size="11" font-weight="700">Open-Meteo &amp; Live Rail</text>
       <text x="732" y="204" fill="#426176" font-size="9.5">Real-Time Fog Visibility (m)</text>
       <text x="732" y="220" fill="#426176" font-size="9">IRCTC Schedule &amp; Running Status</text>
 
-      <!-- Data Node 8: Secrets Manager & SNS -->
+      <!-- Data Node 8: AWS Secrets Manager & Amazon SNS -->
       <rect x="684" y="264" width="256" height="122" rx="10" fill="#FFFFFF" stroke="rgba(16,47,70,0.18)" stroke-width="1.2" />
-      <use href="#icon-secrets" x="694" y="276" />
-      <text x="732" y="294" fill="#102F46" font-size="11" font-weight="700">AWS Secrets Manager</text>
-      <text x="732" y="310" fill="#426176" font-size="9">fog-mode/prod/credentials (TTL Cache)</text>
-      <use href="#icon-sns" x="694" y="334" />
-      <text x="732" y="352" fill="#102F46" font-size="11" font-weight="700">Amazon SNS</text>
-      <text x="732" y="368" fill="#426176" font-size="9">FogAlertsTopic (Critical Push Alerts)</text>
+      <svg x="692" y="274" width="28" height="28" viewBox="0 0 64 64"><g id="aws-sec-Icon-Architecture/48/Arch_AWS-Secrets-Manager_48" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <g id="aws-sec-Icon-Architecture-BG/48/Security-Identity-Compliance" fill="#DD344C">
+            <rect id="aws-sec-Rectangle" x="0" y="0" width="64" height="64"></rect>
+        </g>
+        <path d="M31.24,34.64 C31.24,35.059 31.581,35.4 32,35.4 C32.419,35.4 32.76,35.059 32.76,34.64 C32.76,34.221 32.419,33.88 32,33.88 C31.581,33.88 31.24,34.221 31.24,34.64 L31.24,34.64 Z M29.24,34.64 C29.24,33.118 30.478,31.88 32,31.88 C33.521,31.88 34.76,33.118 34.76,34.64 C34.76,35.808 34.027,36.804 33,37.205 L33,40 L31,40 L31,37.205 C29.972,36.803 29.24,35.808 29.24,34.64 L29.24,34.64 Z M39,31 L25,31 L25,41 L39,41 L39,39 L37,39 L37,37 L39,37 L39,35 L37,35 L37,33 L39,33 L39,31 Z M27,29 L36.999,29 L37,25 C37,24.135 36.424,23.141 35.457,22.341 C34.443,21.501 33.152,21 32.003,21 L32.001,21 C29.618,21 27.001,23.093 27,25 L27,29 Z M39,25 L38.999,29 L40,29 C40.553,29 41,29.448 41,30 L41,42 C41,42.552 40.553,43 40,43 L24,43 C23.447,43 23,42.552 23,42 L23,30 C23,29.448 23.447,29 24,29 L25,29 L25,25 C25.001,21.971 28.469,19 32.001,19 L32.003,19 C33.628,19 35.351,19.657 36.732,20.801 C38.174,21.994 39.001,23.525 39,25 L39,25 Z M15.489,43.95 L17.11,42.777 C15.029,39.902 13.859,36.538 13.676,33 L16,33 L16,31 L13.678,31 C13.871,27.483 15.04,24.14 17.11,21.281 L15.489,20.108 C13.172,23.311 11.873,27.058 11.678,31 L10,31 L10,33 L11.676,33 C11.861,36.962 13.16,40.731 15.489,43.95 L15.489,43.95 Z M42.747,46.918 C39.88,48.993 36.527,50.162 33,50.35 L33,48 L31,48 L31,50.35 C27.471,50.162 24.118,48.994 21.25,46.918 L20.078,48.538 C23.289,50.862 27.049,52.161 31,52.35 L31,54 L33,54 L33,52.35 C36.951,52.16 40.709,50.862 43.919,48.538 L42.747,46.918 Z M21.25,17.14 C24.118,15.064 27.471,13.895 31,13.707 L31,16 L33,16 L33,13.707 C36.527,13.896 39.88,15.065 42.747,17.14 L43.919,15.52 C40.709,13.196 36.951,11.897 33,11.707 L33,10 L31,10 L31,11.707 C27.048,11.897 23.289,13.196 20.078,15.52 L21.25,17.14 Z M52.319,31 C52.125,27.058 50.826,23.311 48.509,20.108 L46.887,21.281 C48.958,24.14 50.127,27.483 50.319,31 L48,31 L48,33 L50.322,33 C50.138,36.538 48.969,39.902 46.887,42.777 L48.509,43.95 C50.838,40.731 52.136,36.962 52.322,33 L54,33 L54,31 L52.319,31 Z M45.026,20.416 L51.185,14.256 L49.771,12.842 L43.612,19.002 L45.026,20.416 Z M18.971,43.642 L12.811,49.802 L14.225,51.216 L20.386,45.056 L18.971,43.642 Z M23.246,21.833 L11.586,10.173 L10.172,11.587 L21.832,23.247 L23.246,21.833 Z M43.303,41.89 L53.826,52.413 L52.412,53.827 L41.888,43.304 L43.303,41.89 Z" id="aws-sec-AWS-Secrets-Manager_Icon_48_Squid" fill="#FFFFFF"></path>
+    </g></svg>
+      <text x="730" y="293" fill="#102F46" font-size="11" font-weight="700">AWS Secrets Manager</text>
+      <text x="730" y="309" fill="#426176" font-size="9">fog-mode/prod/credentials (TTL Cache)</text>
+      <svg x="692" y="332" width="28" height="28" viewBox="0 0 64 64"><g id="aws-sns-Icon-Architecture/48/Arch_Amazon-Simple-Notification-Service_48" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <g id="aws-sns-Icon-Architecture-BG/48/Application-Integration" fill="#E7157B">
+            <rect id="aws-sns-Rectangle" x="0" y="0" width="64" height="64"></rect>
+        </g>
+        <path d="M14,31 C14.552,31 15,31.449 15,32 C15,32.551 14.552,33 14,33 C13.448,33 13,32.551 13,32 C13,31.449 13.448,31 14,31 L14,31 Z M33.396,51 C24.508,51 16.822,44.081 15.152,34.768 C15.93,34.443 16.531,33.797 16.815,33 L22,33 L22,31 L16.815,31 C16.532,30.204 15.932,29.558 15.155,29.232 C16.776,20.49 24.451,14 33.396,14 C37.587,14 40.588,14.844 43.429,16.821 L44.571,15.179 C41.411,12.98 37.965,12 33.396,12 C23.394,12 14.826,19.322 13.141,29.14 C11.907,29.512 11,30.646 11,32 C11,33.353 11.906,34.486 13.139,34.859 C14.88,45.248 23.456,53 33.396,53 C37.628,53 41.729,51.591 45.585,48.811 L44.415,47.189 C40.907,49.718 37.199,51 33.396,51 L33.396,51 Z M25.062,29.459 C26.457,29.837 28.091,30 29.434,30 C30.716,30 32.26,29.855 33.618,29.526 L30.105,36.553 C30.036,36.691 30,36.845 30,37 L30,40.501 C29.875,40.602 29.741,40.714 29.601,40.832 C29.207,41.162 28.432,41.813 28,41.974 L28,37 C28,36.873 27.976,36.747 27.929,36.628 L25.062,29.459 Z M29.434,26 C32.033,26 34.015,26.566 34.769,27 C34.015,27.434 32.033,28 29.434,28 C26.739,28 24.901,27.399 24.218,27 C24.901,26.601 26.739,26 29.434,26 L29.434,26 Z M27,44 L28,44 C28.043,44 28.086,43.997 28.128,43.992 C29.094,43.867 30.046,43.068 30.886,42.364 C31.145,42.147 31.372,41.952 31.546,41.838 C31.829,41.653 32,41.338 32,41 L32,37.236 L36.592,28.053 C36.85,27.745 37,27.396 37,27 C37,24.799 32.475,24 29.434,24 C26.445,24 22,24.799 22,27 C22,27.317 22.101,27.601 22.268,27.862 L26,37.192 L26,43 C26,43.552 26.447,44 27,44 L27,44 Z M49,43 C49.552,43 50,43.449 50,44 C50,44.551 49.552,45 49,45 C48.448,45 48,44.551 48,44 C48,43.449 48.448,43 49,43 L49,43 Z M49,19 C49.552,19 50,19.449 50,20 C50,20.551 49.552,21 49,21 C48.448,21 48,20.551 48,20 C48,19.449 48.448,19 49,19 L49,19 Z M51,31 C51.552,31 52,31.449 52,32 C52,32.551 51.552,33 51,33 C50.448,33 50,32.551 50,32 C50,31.449 50.448,31 51,31 L51,31 Z M44,33 L48.185,33 C48.599,34.162 49.698,35 51,35 C52.654,35 54,33.654 54,32 C54,30.346 52.654,29 51,29 C49.698,29 48.599,29.838 48.185,31 L44,31 L44,21 L46.185,21 C46.599,22.162 47.698,23 49,23 C50.654,23 52,21.654 52,20 C52,18.346 50.654,17 49,17 C47.698,17 46.599,17.838 46.185,19 L43,19 C42.447,19 42,19.448 42,20 L42,31 L37,31 L37,33 L42,33 L42,44 C42,44.552 42.447,45 43,45 L46.185,45 C46.599,46.162 47.698,47 49,47 C50.654,47 52,45.654 52,44 C52,42.346 50.654,41 49,41 C47.698,41 46.599,41.838 46.185,43 L44,43 L44,33 Z" id="aws-sns-AWS-Simple-Notification-Service_Icon_48_Squid" fill="#FFFFFF"></path>
+    </g></svg>
+      <text x="730" y="351" fill="#102F46" font-size="11" font-weight="700">Amazon SNS</text>
+      <text x="730" y="367" fill="#426176" font-size="9">FogAlertsTopic (Critical Alerts)</text>
     </svg>
   </div>
 </body>

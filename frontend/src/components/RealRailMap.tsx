@@ -336,7 +336,7 @@ export function RealRailMap({
   return (
     <div
       className={cn(
-        "relative h-full min-h-[260px] w-full overflow-hidden rounded-[var(--kr-radius-card)] border border-[var(--border)] bg-[var(--surface-mist)]",
+        "relative h-[240px] w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-mist)] sm:h-full sm:min-h-[260px] sm:rounded-[var(--kr-radius-card)]",
         className,
       )}
     >

@@ -23,6 +23,7 @@ import {
 import { TrainDepartureBoard, type DepartureRow } from "@/components/ui/train-departure-board";
 import { useAppMode } from "@/context/AppModeContext";
 import { cn } from "@/lib/utils";
+import { humanizeRiskExplanation, resolveStationDisplayName, resolveTrainName } from "@/lib/railCopy";
 import type { AvailabilitySource, FallbackOption, RiskAssessment, TripRecord } from "@/types/api";
 
 export interface FallbackPanelProps {
@@ -166,8 +167,12 @@ export function FallbackPanel({ trip, risk, fallbacks, className }: FallbackPane
           <span>Critical Connection Failure Risk</span>
         </div>
         <p className="text-xs leading-relaxed text-[var(--text)]">
-          {risk.explanation ??
-            `Train ${trip.train_1} → Train ${trip.train_2} at ${trip.interchange_station} is projected to miss transfer requirements (remaining buffer: ${risk.remaining_buffer_min} min).`}
+          {humanizeRiskExplanation(risk.explanation, {
+            train1Name: resolveTrainName(trip.train_1, trip.train_1_name),
+            train2Name: resolveTrainName(trip.train_2, trip.train_2_name),
+            stationName: resolveStationDisplayName(trip.interchange_station),
+            isCritical: risk.status === "CRITICAL",
+          })}
         </p>
       </div>
 
@@ -211,8 +216,11 @@ export function FallbackPanel({ trip, risk, fallbacks, className }: FallbackPane
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-mono text-base font-bold text-[var(--text)] tabular-telemetry">
-                        {recommended.service_type} {recommended.service_number}
+                      <span className="text-base font-bold text-[var(--text)]">
+                        {resolveTrainName(recommended.service_number, recommended.name)}
+                      </span>
+                      <span className="font-mono text-xs text-[var(--text-muted)] tabular-telemetry">
+                        {recommended.service_number}
                       </span>
                       {recommended.name ? (
                         <span className="truncate text-xs font-medium text-[var(--text-muted)]">

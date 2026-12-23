@@ -1,9 +1,11 @@
 import { useEffect, useState, type HTMLAttributes } from "react";
+import { resolveTrainName } from "@/lib/railCopy";
 import { cn } from "@/lib/utils";
 
 export interface DepartureRow {
   time: string;
   train?: string;
+  trainName?: string;
   route?: string;
   destination: string;
   gate: string;
@@ -23,14 +25,13 @@ const STATUS_TONE: Record<DepartureRow["status"], string> = {
   CANCELLED: "border-[var(--kr-critical-border)] bg-[var(--kr-critical-bg)] text-[var(--kr-critical)]",
 };
 
-function formatSpeed(speed: DepartureRow["speed"]): string {
-  if (typeof speed === "number" && Number.isFinite(speed)) {
-    return `${speed} km/h`;
+function formatCorridorCondition(row: DepartureRow): string {
+  if (row.status === "DELAYED") return "Slowed in fog";
+  if (row.status === "CANCELLED") return "Disrupted";
+  if (typeof row.speed === "number" && Number.isFinite(row.speed) && row.speed > 0 && row.speed < 40) {
+    return "Moving slowly";
   }
-  if (typeof speed === "string" && speed.trim().length > 0) {
-    return speed;
-  }
-  return "—";
+  return "Running smoothly";
 }
 
 export function TrainDepartureBoard({
@@ -75,8 +76,9 @@ export function TrainDepartureBoard({
       <div className="divide-y divide-[var(--border)]/70 sm:hidden" aria-label={`${title} mobile list`}>
         {rows.map((row, idx) => {
           const trainCode = row.train ?? "—";
+          const trainTitle = resolveTrainName(row.train, row.trainName);
           const routeText = row.route ?? row.destination;
-          const speedText = formatSpeed(row.speed);
+          const conditionText = formatCorridorCondition(row);
 
           return (
             <div
@@ -84,23 +86,21 @@ export function TrainDepartureBoard({
               className="flex flex-col gap-1.5 px-3.5 py-3 text-sm"
             >
               <div className="flex min-w-0 items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="shrink-0 rounded-md bg-[var(--surface-mist)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--action)] tabular-telemetry">
-                    {trainCode}
-                  </span>
-                  <span className="min-w-0 truncate font-medium text-[var(--text)]">
-                    {routeText}
-                  </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold text-[var(--text)]">{trainTitle}</div>
+                  <div className="truncate text-xs text-[var(--text-muted)]">
+                    <span className="font-mono">{trainCode}</span> · {routeText}
+                  </div>
                 </div>
                 <span className="shrink-0 font-mono text-xs font-semibold text-[var(--text)] tabular-telemetry">
                   {row.time}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                <div className="flex items-center gap-2.5 font-mono tabular-telemetry">
-                  <span>PF {row.gate}</span>
+                <div className="flex items-center gap-2">
+                  <span>{row.gate}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{speedText}</span>
+                  <span>{conditionText}</span>
                 </div>
                 <span
                   className={cn(
@@ -118,16 +118,16 @@ export function TrainDepartureBoard({
 
       {/* Desktop / Tablet (>= 640px): Full 6-column table */}
       <div className="hidden w-full overflow-x-auto sm:block">
-        <div role="table" aria-label={title} className="min-w-[540px]">
+        <div role="table" aria-label={title} className="min-w-[560px]">
           <div
             role="row"
-            className="grid grid-cols-[64px_78px_minmax(0,1fr)_64px_86px_102px] items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+            className="grid grid-cols-[64px_minmax(150px,1.2fr)_minmax(0,1fr)_64px_116px_102px] items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-2 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase"
           >
             <span role="columnheader">TIME</span>
             <span role="columnheader">TRAIN</span>
-            <span role="columnheader">ROUTE</span>
+            <span role="columnheader">JUNCTION</span>
             <span role="columnheader">PF</span>
-            <span role="columnheader">SPEED</span>
+            <span role="columnheader">OUTLOOK</span>
             <span role="columnheader" className="text-right">
               STATUS
             </span>
@@ -135,29 +135,33 @@ export function TrainDepartureBoard({
 
           {rows.map((row, idx) => {
             const trainCode = row.train ?? "—";
+            const trainTitle = resolveTrainName(row.train, row.trainName);
             const routeText = row.route ?? row.destination;
-            const speedText = formatSpeed(row.speed);
+            const conditionText = formatCorridorCondition(row);
 
             return (
               <div
                 key={`${row.time}-${trainCode}-${row.destination}-${row.gate}-${idx}`}
                 role="row"
-                className="grid grid-cols-[64px_78px_minmax(0,1fr)_64px_86px_102px] items-center gap-3 border-b border-[var(--border)]/70 px-4 py-3 text-sm transition-colors last:border-0 hover:bg-[var(--surface-subtle)]"
+                className="grid grid-cols-[64px_minmax(150px,1.2fr)_minmax(0,1fr)_64px_116px_102px] items-center gap-3 border-b border-[var(--border)]/70 px-4 py-3 text-sm transition-colors last:border-0 hover:bg-[var(--surface-subtle)]"
               >
                 <span className="font-mono text-xs font-semibold text-[var(--text)] tabular-telemetry" role="cell">
                   {row.time}
                 </span>
-                <span className="truncate font-mono text-xs font-semibold text-[var(--action)] tabular-telemetry" role="cell">
-                  {trainCode}
-                </span>
+                <div className="min-w-0" role="cell">
+                  <div className="truncate font-semibold text-[var(--text)]">{trainTitle}</div>
+                  <div className="font-mono text-[11px] text-[var(--text-muted)] tabular-telemetry">
+                    {trainCode}
+                  </div>
+                </div>
                 <span className="truncate font-medium text-[var(--text)]" role="cell">
                   {routeText}
                 </span>
                 <span className="font-mono text-xs text-[var(--text-muted)] tabular-telemetry" role="cell">
                   {row.gate}
                 </span>
-                <span className="font-mono text-xs text-[var(--text-muted)] tabular-telemetry" role="cell">
-                  {speedText}
+                <span className="text-xs text-[var(--text-muted)]" role="cell">
+                  {conditionText}
                 </span>
                 <span role="cell" className="flex justify-end">
                   <span

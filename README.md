@@ -50,8 +50,14 @@ FogLine separates **physical feasibility** from **ticketing authority**:
 
 ## Tech Stack
 
+<p align="left">
+  <a href="https://skillicons.dev">
+    <img src="https://skillicons.dev/icons?i=react,ts,vite,tailwind,threejs,python,aws,dynamodb,docker,vercel,githubactions" alt="FogLine Tech Stack Icons" />
+  </a>
+</p>
+
 - **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4 (`03 Aqua Clarity`), Motion, Three.js / React Three Fiber, Leaflet + OpenRailwayMap
-- **Backend:** Python 3.12, AWS SAM (`ap-south-1`), Amazon API Gateway, AWS Lambda, Amazon DynamoDB, Amazon EventBridge, Amazon SNS, AWS Secrets Manager
+- **Backend:** Python 3.12 (Mangum ASGI + AWS Lambda), AWS SAM (`ap-south-1`), Amazon API Gateway, Amazon DynamoDB, Amazon EventBridge, Amazon SNS, AWS Secrets Manager
 - **Live Data:** Open-Meteo Weather/Visibility API + configurable Indian Railways live status adapter
 - **Quality & CI:** Vitest, Pytest, Docker multi-stage build, GitHub Actions, Dependabot
 

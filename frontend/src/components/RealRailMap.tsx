@@ -403,10 +403,11 @@ export function RealRailMap({
       initialFitKeyRef.current = journeyKey;
       const bounds = computeBounds();
       isProgrammaticMoveRef.current = true;
+      const isMobile = typeof window !== "undefined" && window.innerWidth < 1024;
       if (bounds) {
         map.fitBounds(bounds, {
-          paddingTopLeft: [40, 120],
-          paddingBottomRight: [40, 180],
+          paddingTopLeft: isMobile ? [36, 110] : [40, 120],
+          paddingBottomRight: isMobile ? [36, 340] : [40, 180],
           maxZoom: 11,
           animate: true,
         });
@@ -436,7 +437,7 @@ export function RealRailMap({
         labelPosition === "top-left"
           ? "top:-18px;right:12px;"
           : labelPosition === "bottom-right"
-            ? "bottom:-18px;left:12px;"
+            ? "top:6px;left:36px;"
             : labelPosition === "bottom"
               ? "bottom:-16px;left:50%;transform:translateX(-50%);"
               : "top:-16px;left:50%;transform:translateX(-50%);";
@@ -617,10 +618,11 @@ export function RealRailMap({
     if (!map) return;
     updateFollowMode("fit");
     const bounds = computeBounds();
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 1024;
     if (bounds) {
       map.fitBounds(bounds, {
-        paddingTopLeft: [40, 120],
-        paddingBottomRight: [40, 180],
+        paddingTopLeft: isMobile ? [36, 110] : [40, 120],
+        paddingBottomRight: isMobile ? [36, 340] : [40, 180],
         maxZoom: 11,
         animate: true,
       });
@@ -721,11 +723,8 @@ export function RealRailMap({
         className,
       )}
     >
-      {/* Top Map Overlay Controls (Single Safe-Area Flex Column so Row 2 never clips or overlaps Row 1) */}
-      <div
-        style={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
-        className="pointer-events-none absolute right-3 left-3 z-[1000] flex flex-col gap-2"
-      >
+      {/* Top Map Overlay Controls (Single Flex Column, always 12px below header) */}
+      <div className="pointer-events-none absolute top-3 right-3 left-3 z-[1000] flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="pointer-events-auto">
             <NotificationPopover

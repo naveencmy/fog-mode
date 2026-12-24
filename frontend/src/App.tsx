@@ -51,7 +51,7 @@ function readStoredRoute(): AppRoute {
 function readStoredShowIntro(): boolean {
   if (typeof window === "undefined") return true;
   try {
-    return window.sessionStorage.getItem(INTRO_DISMISSED_KEY) !== "true";
+    return window.localStorage.getItem(INTRO_DISMISSED_KEY) !== "true";
   } catch {
     return true;
   }
@@ -81,7 +81,9 @@ function AppContent() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.sessionStorage.setItem(INTRO_DISMISSED_KEY, showIntro ? "false" : "true");
+      if (!showIntro) {
+        window.localStorage.setItem(INTRO_DISMISSED_KEY, "true");
+      }
     } catch {
       // Ignore storage errors.
     }

@@ -801,8 +801,8 @@ export function LiveFogRadarScreen({
         </aside>
       </div>
 
-      {/* Mobile (< 1024px): Full-Screen Live Map + 3-Snap Draggable Bottom Sheet */}
-      <div className="relative -mx-3 h-[calc(100dvh-64px)] overflow-hidden lg:hidden">
+      {/* Mobile (< 1024px): Fixed Full-Screen Live Map (locked below header) + 3-Snap Draggable Bottom Sheet */}
+      <div className="fixed inset-x-0 top-[calc(64px+env(safe-area-inset-top,0px))] bottom-0 z-0 overflow-hidden lg:hidden">
         <div className="absolute inset-0 z-0">{mapNode}</div>
 
         <motion.section

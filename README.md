@@ -1,28 +1,26 @@
-<div align="center">
-
 # FogLine
 
 **Predictive Multi-Leg Rail Transfer Intelligence & Winter Fog Advisory**
 
-[![Frontend Build](https://img.shields.io/badge/Frontend-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-00658C?style=flat-square)](#tech-stack)
-[![Backend](https://img.shields.io/badge/Backend-AWS%20SAM%20%C2%B7%20Python%203.12-D97706?style=flat-square)](#tech-stack)
-[![License: MIT](https://img.shields.io/badge/License-MIT-0E7490?style=flat-square)](LICENSE)
+[![Frontend Build](https://img.shields.io/badge/Frontend-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-00658C?style=flat-square)](#tech-stack)  
+[![Backend](https://img.shields.io/badge/Backend-AWS%20SAM%20%C2%B7%20Python%203.12-D97706?style=flat-square)](#tech-stack)  
+[![License: MIT](https://img.shields.io/badge/License-MIT-0E7490?style=flat-square)](LICENSE)  
 [![Advisory Only](https://img.shields.io/badge/Scope-Advisory%20Only-102F46?style=flat-square)](#advisory-only-disclaimer)
 
 *Every winter rail connection, predicted before fog hits.*
 
-</div>
-
 ---
+
 ## Live & Download
 
 - **Web App:** [fog-line.amplify.app](https://fog-line.amplify.app/)
-- **Android App (`.apk`):** [Download Latest Release](https://github.com/naveencmy/fog-mode/releases/latest)  
+- **Android App (`.apk`):** [Download Latest Release](https://github.com/naveencmy/fog-mode/releases/latest)
+
 ## System Architecture
 
 > Animated AWS Serverless & Live Telemetry Diagram ([interactive HTML version](docs/architecture.html))
 
-![FogLine Animated AWS Serverless Architecture](docs/architecture.svg)
+![FogLine Animated AWS Serverless Architecture](https://file%2B.vscode-resource.vscode-cdn.net/e%3A/Projects/Products/Fog_mod/fog-mode/docs/architecture.svg)
 
 ---
 
@@ -53,11 +51,7 @@ FogLine separates **physical feasibility** from **ticketing authority**:
 
 ## Tech Stack
 
-<p align="left">
-  <a href="https://skillicons.dev">
-    <img src="https://skillicons.dev/icons?i=react,ts,vite,tailwind,threejs,python,aws,dynamodb,docker,vercel,githubactions" alt="FogLine Tech Stack Icons" />
-  </a>
-</p>
+[![FogLine Tech Stack Icons](https://skillicons.dev/icons?i=react,ts,vite,tailwind,threejs,python,aws,dynamodb,docker,vercel,githubactions)](https://skillicons.dev)
 
 - **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4 (`03 Aqua Clarity`), Motion, Three.js / React Three Fiber, Leaflet + OpenRailwayMap
 - **Backend:** Python 3.12 (Mangum ASGI + AWS Lambda), AWS SAM (`ap-south-1`), Amazon API Gateway, Amazon DynamoDB, Amazon EventBridge, Amazon SNS, AWS Secrets Manager
@@ -77,7 +71,8 @@ docker compose up --build
 
 ### Option 2 — LocalStack Backend + Vite Dev Frontend
 
-**1. Start Backend (`ap-south-1` LocalStack + API Server):**
+**1\. Start Backend (`ap-south-1` LocalStack + API Server):**
+
 ```powershell
 cd backend
 docker compose up -d
@@ -85,7 +80,8 @@ docker compose up -d
 ..\.venv\Scripts\python.exe scripts\local_api_server.py
 ```
 
-**2. Start Frontend:**
+**2\. Start Frontend:**
+
 ```powershell
 cd frontend
 copy .env.example .env

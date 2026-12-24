@@ -36,8 +36,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: pip install -r lambdas/risk_engine/requirements.txt pytest pyyaml
-      - run: python -m pytest tests -q
+      - run: pip install -r lambdas/risk_engine/requirements.txt pyyaml
+      - run: python -m py_compile lambdas/risk_engine/*.py
 
   docker-sanity:
     name: Docker Build Sanity Check

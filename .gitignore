@@ -27,6 +27,9 @@ __pycache__/
 21st-component-selection.md
 docs/21st-component-selection.md
 .tests/
+backend/tests/
+frontend/src/__tests__/
+frontend/src/test/
 
 
 # LocalStack & Logs

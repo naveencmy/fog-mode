@@ -47,7 +47,7 @@ Resources:
     Properties:
       CodeUri: lambdas/risk_engine/
       Handler: handler.lambda_handler
-      Runtime: python3.11
+      Runtime: python3.12
       Timeout: 15
       MemorySize: 256
       Policies:

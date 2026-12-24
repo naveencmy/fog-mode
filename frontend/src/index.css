@@ -1,7 +1,20 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
 
+:root {
+  --brand-glacier: #F4FAFC;
+  --brand-aqua: #00B4D8;
+  --brand-aqua-deep: #0096C7;
+  --brand-crimson: #E63946;
+  --brand-slate: #0F172A;
+}
+
 @theme inline {
+  --color-brand-glacier: var(--brand-glacier);
+  --color-brand-aqua: var(--brand-aqua);
+  --color-brand-aqua-deep: var(--brand-aqua-deep);
+  --color-brand-crimson: var(--brand-crimson);
+  --color-brand-slate: var(--brand-slate);
   --color-background: var(--page);
   --color-foreground: var(--text);
   --color-card: var(--surface);

@@ -1,6 +1,5 @@
 import { Check, ChevronDown, ChevronUp, Clock, CloudFog, Gauge, TrainFront } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { FallbackPanel } from "@/components/fallback/FallbackPanel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/lib/utils";
 import type { FallbackOption, RiskAssessment, TripRecord } from "@/types/api";
@@ -17,7 +16,6 @@ export function DispatchDetailPanel({
   trip,
   risk,
   fallbacks,
-  fallbackSection,
   className,
 }: DispatchDetailPanelProps) {
   const [telemetryOpen, setTelemetryOpen] = useState(true);
@@ -210,13 +208,6 @@ export function DispatchDetailPanel({
             ))}
           </ol>
         ) : null}
-      </div>
-
-      {/* Fallback Recovery Card (crisp 1.5px solid var(--accent) border inside FallbackPanel) */}
-      <div className="flex-1">
-        {fallbackSection ?? (
-          <FallbackPanel trip={trip} risk={risk} fallbacks={fallbacks} />
-        )}
       </div>
     </aside>
   );

@@ -597,7 +597,10 @@ def _handle_api_gateway(
             return _http_response(405, {"error": "Method not allowed; expected GET or POST"})
 
         is_resolve_journey = normalized_path is not None and normalized_path.endswith("/resolve-journey")
-        is_recovery_suggestions = normalized_path is not None and normalized_path.endswith("/v1/suggestions/recovery")
+        is_recovery_suggestions = normalized_path is not None and (
+            normalized_path.endswith("/v1/suggestions/recovery")
+            or normalized_path.endswith("/recovery")
+        )
         if (
             normalized_path is not None
             and not normalized_path.endswith("/evaluate-trip")
@@ -636,6 +639,13 @@ def _handle_api_gateway(
                 coverage=coverage,
                 missing_core=missing_core,
             )
+            if not snapshot.get("suggestions"):
+                snapshot = {
+                    **snapshot,
+                    "status": "standby",
+                    "alternatives": [],
+                    "message": "No alternate train required right now",
+                }
             snap_id = snapshot["snapshot_id"]
             if len(_SNAPSHOT_CACHE) >= _MAX_SNAPSHOT_CACHE:
                 _SNAPSHOT_CACHE.clear()

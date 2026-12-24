@@ -1,8 +1,9 @@
-import { AlertTriangle, ChevronDown, ChevronUp, Info, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiRequestWithMeta, getApiBaseUrl } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SystemMessage } from "@/components/ui/system-message";
 
 export interface RecoverySuggestionItem {
   id: string;
@@ -98,14 +99,14 @@ export function SuggestionDrawer({
   return (
     <Card className="border-[var(--border)] bg-[var(--surface)]">
       <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
             <CardTitle className="text-base">Recovery &amp; Catch-Up Advisory</CardTitle>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Ranked P50/P90 options — advisory only, never auto-booked
+              Onward backup options if fog delays your train
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {snapshot && (
               <Badge
                 tone={
@@ -116,13 +117,17 @@ export function SuggestionDrawer({
                       : "critical"
                 }
               >
-                {snapshot.confidence_band}
+                {snapshot.confidence_band === "HIGH"
+                  ? "Live"
+                  : snapshot.confidence_band === "DEGRADED"
+                    ? "Delayed"
+                    : "Standby"}
               </Badge>
             )}
             <button
               type="button"
               onClick={onOpenAboutTerms}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-mist)] px-2.5 py-1 text-[11px] font-semibold text-[var(--action)] hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-mist)] px-2.5 py-1 text-[11px] font-semibold text-[var(--action)] hover:underline"
             >
               <Info className="h-3 w-3" aria-hidden="true" />
               <span>About &amp; Terms</span>
@@ -133,19 +138,25 @@ export function SuggestionDrawer({
 
       <CardContent className="space-y-3">
         {snapshot && snapshot.confidence_band !== "HIGH" && (
-          <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-            <span>
-              Feed status <strong>{snapshot.confidence_band}</strong> (age{" "}
-              {Math.round(snapshot.data_freshness_ms / 1000)}s). Verify live platform announcements.
-            </span>
-          </div>
+          <SystemMessage
+            variant={snapshot.confidence_band === "ABSTAIN" ? "error" : "warning"}
+            fill
+            cta={{ label: "Check Station Enquiry", onClick: onOpenAboutTerms }}
+          >
+            {snapshot.confidence_band === "ABSTAIN"
+              ? "Live schedule updates are paused right now. Please confirm onward platforms at the station enquiry counter."
+              : "Live train updates are slightly delayed. Please double-check platform announcements at the station."}
+          </SystemMessage>
         )}
 
         {errorText && (
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-mist)] px-3 py-2 text-xs text-[var(--text-muted)]">
-            Live recovery solver standby — verify onward options at station enquiry.
-          </div>
+          <SystemMessage
+            variant="action"
+            fill
+            cta={{ label: "Check Station Enquiry", onClick: onOpenAboutTerms }}
+          >
+            Backup train suggestions are on standby. Please verify onward options at station enquiry.
+          </SystemMessage>
         )}
 
         {snapshot?.suggestions.slice(0, 3).map((item, idx) => {

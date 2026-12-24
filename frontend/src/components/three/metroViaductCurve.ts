@@ -12,8 +12,9 @@ export const VIADUCT_Z = -14.2;
 export function createMetroViaductCurve(): THREE.CatmullRomCurve3 {
   return new THREE.CatmullRomCurve3(
     [
-      new THREE.Vector3(-150, VIADUCT_Y, VIADUCT_Z),
-      new THREE.Vector3(-60, VIADUCT_Y, VIADUCT_Z),
+      new THREE.Vector3(-550, VIADUCT_Y, VIADUCT_Z),
+      new THREE.Vector3(-220, VIADUCT_Y, VIADUCT_Z),
+      new THREE.Vector3(-90, VIADUCT_Y, VIADUCT_Z),
       new THREE.Vector3(26, VIADUCT_Y, VIADUCT_Z),
       new THREE.Vector3(44, VIADUCT_Y, VIADUCT_Z),
       new THREE.Vector3(74, VIADUCT_Y, -19.5),
@@ -21,6 +22,8 @@ export function createMetroViaductCurve(): THREE.CatmullRomCurve3 {
       new THREE.Vector3(126, VIADUCT_Y, -54.0),
       new THREE.Vector3(144, VIADUCT_Y, -84.0),
       new THREE.Vector3(162, VIADUCT_Y, -134.0),
+      new THREE.Vector3(186, VIADUCT_Y, -186.0),
+      new THREE.Vector3(215, VIADUCT_Y, -245.0),
     ],
     false,
     "catmullrom",

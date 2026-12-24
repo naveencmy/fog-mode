@@ -1,5 +1,5 @@
-import { AlertTriangle, CheckCircle2, CloudFog, Footprints, OctagonAlert } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { CloudFog, Footprints } from "lucide-react";
+import { SystemMessage } from "@/components/ui/system-message";
 import { buildNlpConclusion } from "@/lib/railCopy";
 import { cn } from "@/lib/utils";
 import type { RiskStatus } from "@/types/api";
@@ -13,6 +13,7 @@ export interface NlpStatusCardProps {
   velocityKmh?: number | null;
   remainingBufferMins?: number | null;
   transferWalkMins?: number | null;
+  onViewBackup?: () => void;
   className?: string;
 }
 
@@ -25,6 +26,7 @@ export function NlpStatusCard({
   velocityKmh = null,
   remainingBufferMins = null,
   transferWalkMins = null,
+  onViewBackup,
   className,
 }: NlpStatusCardProps) {
   const nlp = buildNlpConclusion({
@@ -36,65 +38,42 @@ export function NlpStatusCard({
     transferWalkMins,
   });
 
-  const Icon =
-    nlp.tone === "critical"
-      ? OctagonAlert
-      : nlp.tone === "at_risk"
-        ? AlertTriangle
-        : CheckCircle2;
-
-  const surfaceTone =
-    nlp.tone === "critical"
-      ? "border-[var(--kr-critical-border)] bg-[var(--kr-critical-bg)]/60"
-      : nlp.tone === "at_risk"
-        ? "border-[var(--kr-at-risk-border)] bg-[var(--kr-at-risk-bg)]/60"
-        : "border-[var(--kr-safe-border)] bg-[var(--kr-safe-bg)]/60";
-
-  const iconColor =
-    nlp.tone === "critical"
-      ? "text-[var(--kr-critical)]"
-      : nlp.tone === "at_risk"
-        ? "text-[var(--kr-at-risk)]"
-        : "text-[var(--kr-safe)]";
+  const sysVariant =
+    nlp.tone === "critical" ? "error" : nlp.tone === "at_risk" ? "warning" : "action";
 
   return (
-    <div
-      className={cn(
-        "flex w-full flex-col gap-3 rounded-[14px] border p-4 transition-colors",
-        surfaceTone,
-        className,
-      )}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Badge tone={nlp.tone}>
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{nlp.badgeLabel}</span>
-        </Badge>
+    <div className={cn("flex w-full flex-col gap-2.5", className)}>
+      <SystemMessage
+        variant={sysVariant}
+        fill={nlp.tone !== "safe"}
+        cta={
+          nlp.tone === "critical" && onViewBackup
+            ? { label: "View Backup", onClick: onViewBackup }
+            : undefined
+        }
+      >
+        <div className="flex flex-col gap-1.5">
+          {train1Name ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+              <span className="font-bold text-[var(--text)]">{train1Name}</span>
+              {train1No ? <span className="font-mono text-[11px]">{train1No}</span> : null}
+              {inFogCorridor ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)]/80 px-2 py-0.5 text-[11px]">
+                  <CloudFog className="h-3 w-3 text-[var(--action)]" aria-hidden="true" />
+                  <span>Fog active</span>
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
-        {inFogCorridor ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)]/85 px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-            <CloudFog className="h-3.5 w-3.5 text-[var(--action)]" aria-hidden="true" />
-            <span>Fog corridor active</span>
-          </span>
-        ) : null}
-      </div>
+          <p className="text-sm leading-relaxed font-semibold text-[var(--text)]">{nlp.headline}</p>
 
-      {train1Name ? (
-        <div className="text-xs font-medium text-[var(--text-muted)]">
-          <span className="font-semibold text-[var(--text)]">{train1Name}</span>
-          {train1No ? <span className="ml-1.5 font-mono text-[11px]">· {train1No}</span> : null}
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+            <Footprints className="h-3.5 w-3.5 shrink-0 text-[var(--action)]" aria-hidden="true" />
+            <span>{nlp.walkCue}</span>
+          </div>
         </div>
-      ) : null}
-
-      <p className={cn("text-sm leading-relaxed font-semibold text-[var(--text)]")}>
-        {nlp.headline}
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)]/70 pt-2.5 text-xs text-[var(--text-muted)]">
-        <Footprints className={cn("h-3.5 w-3.5 shrink-0", iconColor)} aria-hidden="true" />
-        <span>{nlp.walkCue}</span>
-      </div>
+      </SystemMessage>
     </div>
   );
 }
-

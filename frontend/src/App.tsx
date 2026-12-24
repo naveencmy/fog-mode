@@ -1,6 +1,7 @@
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { getApiBaseUrl } from "@/api/client";
+import { BrandSplashLoader } from "@/components/BrandSplashLoader";
 import { DemoControlDrawer } from "@/components/demo/DemoControlDrawer";
 import { FallbackPanel } from "@/components/fallback/FallbackPanel";
 import { AppShell, type AppRoute } from "@/components/shell/AppShell";
@@ -31,9 +32,35 @@ const AboutAndTermsScreen = lazy(() =>
   })),
 );
 
+const INTRO_DISMISSED_KEY = "fogline_intro_dismissed_v1";
+const ACTIVE_ROUTE_KEY = "fogline_active_route_v1";
+
+function readStoredRoute(): AppRoute {
+  if (typeof window === "undefined") return "overview";
+  try {
+    const saved = window.sessionStorage.getItem(ACTIVE_ROUTE_KEY);
+    if (saved === "overview" || saved === "journey" || saved === "radar" || saved === "about") {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+  return "overview";
+}
+
+function readStoredShowIntro(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.sessionStorage.getItem(INTRO_DISMISSED_KEY) !== "true";
+  } catch {
+    return true;
+  }
+}
+
 function AppContent() {
-  const [showIntro, setShowIntro] = useState(true);
-  const [route, setRoute] = useState<AppRoute>("overview");
+  const [showIntro, setShowIntro] = useState<boolean>(readStoredShowIntro);
+  const [introRunId, setIntroRunId] = useState(0);
+  const [route, setRoute] = useState<AppRoute>(readStoredRoute);
   const [demoOpen, setDemoOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [apiBaseUrl, setApiBaseUrl] = useState(() => getApiBaseUrl());
@@ -41,6 +68,24 @@ function AppContent() {
   const { isOps } = useAppMode();
 
   const monitor = useKernelraiseMonitor(!showIntro && route === "radar");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(ACTIVE_ROUTE_KEY, route);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [route]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(INTRO_DISMISSED_KEY, showIntro ? "false" : "true");
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [showIntro]);
 
   useEffect(() => {
     if (!showIntro && apiBaseUrl) {
@@ -97,16 +142,26 @@ function AppContent() {
 
   if (showIntro) {
     return (
-      <main className="min-h-dvh w-full bg-[#060C0D] text-[#E8F6F7]">
-        <MetroHero
-          title="FogLine"
-          scrollHint="SCROLL TO SCRUB TRANSIT"
-          tagline="Every winter rail connection, predicted before fog hits."
-          onEnterDashboard={() => enterDashboard("overview")}
-          onConfigureJourney={() => enterDashboard("journey")}
-          onScrollComplete={() => enterDashboard("overview")}
-        />
-      </main>
+      <AnimatePresence mode="wait">
+        <motion.main
+          key={`intro-${introRunId}`}
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reduceMotion ? undefined : { opacity: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.25 }}
+          className="flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#060C0D] text-[#E8F6F7]"
+        >
+          <MetroHero
+            key={introRunId}
+            title="FogLine"
+            scrollHint="SCROLL TO SCRUB TRANSIT"
+            tagline="Every winter rail connection, predicted before fog hits."
+            onEnterDashboard={() => enterDashboard("overview")}
+            onConfigureJourney={() => enterDashboard("journey")}
+            onScrollComplete={() => enterDashboard("overview")}
+          />
+        </motion.main>
+      </AnimatePresence>
     );
   }
 
@@ -119,7 +174,10 @@ function AppContent() {
       <AppShell
         activeRoute={route}
         onNavigate={setRoute}
-        onReplayIntro={() => setShowIntro(true)}
+        onReplayIntro={() => {
+          setIntroRunId((n) => n + 1);
+          setShowIntro(true);
+        }}
         activeTrip={monitor.trip}
         riskStatus={monitor.risk?.status ?? null}
         isMonitoring={Boolean(monitor.trip && monitor.risk && !monitor.isStale)}
@@ -131,11 +189,7 @@ function AppContent() {
         onOpenConnectionSettings={handleOpenConnectionSettings}
       >
         <Suspense
-          fallback={
-            <div className="flex min-h-[240px] items-center justify-center text-sm text-[var(--text-muted)]">
-              Loading view…
-            </div>
-          }
+          fallback={<BrandSplashLoader label="Syncing FogLine radar…" />}
         >
         {route === "overview" ? (
           <OverviewScreen
@@ -168,42 +222,46 @@ function AppContent() {
           />
         ) : route === "about" ? (
           <AboutAndTermsScreen onBack={() => setRoute("overview")} />
-        ) : (
-          <LiveFogRadarScreen
-            trip={monitor.trip}
-            risk={monitor.risk}
-            trips={monitor.trips}
-            savedJourneys={monitor.savedJourneys}
-            isLoadingCatalog={monitor.isLoadingCatalog}
-            catalogError={monitor.catalogError}
-            recheckingId={monitor.recheckingId}
-            stations={monitor.stations}
-            isLoading={monitor.isLoadingRisk}
-            isRefreshing={monitor.isRefreshing}
-            error={monitor.radarError}
-            isStale={monitor.isStale}
-            lastLatencyMs={monitor.lastLatencyMs}
-            secretsLoaded={monitor.secretsLoaded}
-            lastRawSnapshot={monitor.lastRawSnapshot}
-            previousRawSnapshot={monitor.previousRawSnapshot}
-            onRefresh={() => void monitor.refreshRisk()}
-            onSelectTrip={(t) => void monitor.selectTripById(t)}
-            onRecheckJourney={(j) => void monitor.recheckJourney(j)}
-            onRemoveJourney={monitor.removeSavedJourney}
-            onShowHub={monitor.clearActiveTrip}
-            onGoToSetup={() => setRoute("journey")}
-            onOpenDemoControl={handleOpenDemoControl}
-            onOpenAboutTerms={() => setRoute("about")}
-            fallbackSection={
-              monitor.trip && monitor.risk ? (
-                <FallbackPanel
-                  trip={monitor.trip}
-                  risk={monitor.risk}
-                  fallbacks={monitor.fallbacks}
-                />
-              ) : undefined
-            }
-          />
+        ) : null}
+
+        {(route === "radar" || monitor.trip !== null) && (
+          <div className={route === "radar" ? "block h-full w-full" : "hidden"}>
+            <LiveFogRadarScreen
+              trip={monitor.trip}
+              risk={monitor.risk}
+              trips={monitor.trips}
+              savedJourneys={monitor.savedJourneys}
+              isLoadingCatalog={monitor.isLoadingCatalog}
+              catalogError={monitor.catalogError}
+              recheckingId={monitor.recheckingId}
+              stations={monitor.stations}
+              isLoading={monitor.isLoadingRisk}
+              isRefreshing={monitor.isRefreshing}
+              error={monitor.radarError}
+              isStale={monitor.isStale}
+              lastLatencyMs={monitor.lastLatencyMs}
+              secretsLoaded={monitor.secretsLoaded}
+              lastRawSnapshot={monitor.lastRawSnapshot}
+              previousRawSnapshot={monitor.previousRawSnapshot}
+              onRefresh={() => void monitor.refreshRisk()}
+              onSelectTrip={(t) => void monitor.selectTripById(t)}
+              onRecheckJourney={(j) => void monitor.recheckJourney(j)}
+              onRemoveJourney={monitor.removeSavedJourney}
+              onShowHub={monitor.clearActiveTrip}
+              onGoToSetup={() => setRoute("journey")}
+              onOpenDemoControl={handleOpenDemoControl}
+              onOpenAboutTerms={() => setRoute("about")}
+              fallbackSection={
+                monitor.trip && monitor.risk ? (
+                  <FallbackPanel
+                    trip={monitor.trip}
+                    risk={monitor.risk}
+                    fallbacks={monitor.fallbacks}
+                  />
+                ) : undefined
+              }
+            />
+          </div>
         )}
         </Suspense>
 

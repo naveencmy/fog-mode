@@ -19,7 +19,7 @@ export interface StationInfrastructureProps {
 }
 
 const GROUND_TRACK_ZS = [-11.0, -6.2, 5.2, 10.0] as const;
-const TRACK_LEN = 280; // -140m to +140m
+const TRACK_LEN = 1100; // -550m to +550m
 const RAIL_HALF_GAUGE = 0.875;
 const SLEEPER_SPACING = 0.65;
 
@@ -31,7 +31,9 @@ function createViaductTurnCurve(): THREE.CatmullRomCurve3 {
       new THREE.Vector3(102, VIADUCT_Y, -33.0),
       new THREE.Vector3(126, VIADUCT_Y, -54.0),
       new THREE.Vector3(144, VIADUCT_Y, -84.0),
-      new THREE.Vector3(158, VIADUCT_Y, -124.0),
+      new THREE.Vector3(162, VIADUCT_Y, -134.0),
+      new THREE.Vector3(186, VIADUCT_Y, -186.0),
+      new THREE.Vector3(215, VIADUCT_Y, -245.0),
     ],
     false,
     "catmullrom",
@@ -343,11 +345,18 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
     [turnCurve]
   );
   const turnPiers = useMemo(() => {
-    return [0.22, 0.46, 0.7, 0.92].map((u) => {
+    return [0.16, 0.34, 0.52, 0.70, 0.88].map((u) => {
       const p = turnCurve.getPointAt(u);
       const t = turnCurve.getTangentAt(u);
       return { x: p.x, z: p.z, yaw: Math.atan2(-t.z, t.x) };
     });
+  }, [turnCurve]);
+
+  const turnTerminal = useMemo(() => {
+    const u = 0.62;
+    const p = turnCurve.getPointAt(u);
+    const t = turnCurve.getTangentAt(u).normalize();
+    return { x: p.x, z: p.z, yaw: Math.atan2(-t.z, t.x) };
   }, [turnCurve]);
 
   const ballastTex = useMemo(() => createBallastTextures(), []);
@@ -414,14 +423,16 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
   const sleeperTransforms = useMemo(() => {
     const list: Array<[number, number]> = [];
     for (const tz of GROUND_TRACK_ZS) {
-      for (let x = -138; x <= 138; x += SLEEPER_SPACING) {
+      for (let x = -380; x <= 380; x += SLEEPER_SPACING) {
         list.push([x, tz]);
       }
     }
     return list;
   }, []);
 
-  const portalXs = [-22, 0, 22] as const;
+  const portalXs = [
+    -462, -418, -374, -330, -286, -242, -198, -154, -110, -66, -22, 0, 22, 66, 110, 154, 198, 242, 286, 330, 374, 418, 462,
+  ] as const;
 
   const mastPositions = useMemo(() => {
     const list: Array<[number, number, number]> = [];
@@ -429,7 +440,7 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
       list.push([px, 3.3, -12.4]);
       list.push([px, 3.3, 11.6]);
     }
-    for (let vx = -118; vx <= 118; vx += 18) {
+    for (let vx = -518; vx <= 38; vx += 20) {
       list.push([vx, VIADUCT_Y + 3.2, VIADUCT_Z - 2.3]);
     }
     return list;
@@ -453,7 +464,7 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
-    for (let cx = -115; cx <= 115; cx += 11) {
+    for (let cx = -230; cx <= 230; cx += 11) {
       for (const cz of [35.5, 44.5]) {
         const count = 3 + Math.floor(rand() * 2);
         for (let k = 0; k < count; k++) {
@@ -478,7 +489,7 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
 
   const parkTrees = useMemo(() => {
     const list: Array<[number, number, number]> = [];
-    for (let tx = -105; tx <= 105; tx += 18) {
+    for (let tx = -220; tx <= 220; tx += 18) {
       list.push([tx + 5, 38.5, 0.9 + ((Math.abs(tx) % 5) * 0.08)]);
       list.push([tx - 4, 47.5, 1.0 + ((Math.abs(tx) % 3) * 0.1)]);
     }
@@ -559,12 +570,12 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
     }> = [];
     for (const tz of GROUND_TRACK_ZS) {
       const contact: [number, number, number][] = [
-        [-140, 5.5, tz],
-        [140, 5.5, tz],
+        [-550, 5.5, tz],
+        [550, 5.5, tz],
       ];
       const catenary: [number, number, number][] = [];
-      for (let x = -132; x <= 132; x += 4) {
-        const spanPos = ((x + 132) % 22) / 22;
+      for (let x = -548; x <= 548; x += 4) {
+        const spanPos = ((x + 548) % 22) / 22;
         const sag = 4 * spanPos * (1 - spanPos) * 0.45;
         catenary.push([x, 6.25 - sag, tz]);
       }
@@ -572,13 +583,13 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
     }
     lines.push({
       contact: [
-        [-140, VIADUCT_Y + 5.1, VIADUCT_Z],
-        [140, VIADUCT_Y + 5.1, VIADUCT_Z],
+        [-550, VIADUCT_Y + 5.1, VIADUCT_Z],
+        [44, VIADUCT_Y + 5.1, VIADUCT_Z],
       ],
       catenary: [
-        [-140, VIADUCT_Y + 5.85, VIADUCT_Z],
-        [0, VIADUCT_Y + 5.55, VIADUCT_Z],
-        [140, VIADUCT_Y + 5.85, VIADUCT_Z],
+        [-550, VIADUCT_Y + 5.85, VIADUCT_Z],
+        [-253, VIADUCT_Y + 5.55, VIADUCT_Z],
+        [44, VIADUCT_Y + 5.85, VIADUCT_Z],
       ],
     });
     return lines;
@@ -588,22 +599,48 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
     <group>
       {/* ==================== GROUND & EXTENDED CORRIDOR ==================== */}
       <mesh position={[0, -0.3, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[420, 320]} />
+        <planeGeometry args={[1400, 1100]} />
         <meshStandardMaterial color="#D8C7B0" roughness={0.94} />
+      </mesh>
+
+      {/* Crushed-Stone Rail Corridor Sub-Ballast Shoulder (replaces bare beige between tracks) */}
+      <mesh position={[0, -0.24, -1.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[1120, 42.4]} />
+        <meshStandardMaterial color="#A89F94" roughness={0.92} />
       </mesh>
 
       {/* Right-Side Station Forecourt Asphalt Roadway (#B5BCC4) */}
       <mesh position={[0, -0.26, 26.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[280, 12.5]} />
+        <planeGeometry args={[1120, 12.5]} />
         <meshStandardMaterial color="#B5BCC4" roughness={0.86} />
       </mesh>
 
-      {/* Forecourt Walkway Curb & Street-Lamp Poles */}
+      {/* Dashed Road Centerline Markings */}
+      {Array.from({ length: 44 }, (_, idx) => -215 + idx * 10).map((dx) => (
+        <mesh key={`rl-${dx}`} position={[dx, -0.25, 26.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[4.8, 0.24]} />
+          <meshBasicMaterial color="#F8FAFC" transparent opacity={0.75} />
+        </mesh>
+      ))}
+
+      {/* Pedestrian Zebra Crossing near Station Concourse Entrance */}
+      {[-3.2, -1.6, 0, 1.6, 3.2, 4.8, 6.4].map((zx) => (
+        <mesh key={`zb-${zx}`} position={[zx, -0.245, 26.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.75, 10.2]} />
+          <meshBasicMaterial color="#F8FAFC" transparent opacity={0.7} />
+        </mesh>
+      ))}
+
+      {/* Forecourt Walkway Curbs (inner & outer) & Street-Lamp Poles */}
       <mesh position={[0, -0.22, 19.8]} receiveShadow>
-        <boxGeometry args={[280, 0.12, 1.4]} />
+        <boxGeometry args={[1120, 0.12, 1.4]} />
         <meshStandardMaterial color="#CBD5E1" roughness={0.8} />
       </mesh>
-      {[-75, -45, -15, 15, 45, 75].map((lx) => (
+      <mesh position={[0, -0.22, 33.0]} receiveShadow>
+        <boxGeometry args={[1120, 0.12, 1.6]} />
+        <meshStandardMaterial color="#CBD5E1" roughness={0.8} />
+      </mesh>
+      {[-210, -180, -150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210].map((lx) => (
         <group key={lx} position={[lx, 0, 20.1]}>
           <mesh position={[0, 2.2, 0]} castShadow>
             <cylinderGeometry args={[0.06, 0.09, 4.4, 8]} />
@@ -620,10 +657,129 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
         </group>
       ))}
 
+      {/* Parked Indian Auto-Rickshaws & Taxis in Pickup Bay (with wheels & windshields) */}
+      {[
+        { x: -38, kind: "auto" },
+        { x: -27, kind: "auto" },
+        { x: -15, kind: "taxi" },
+        { x: 18, kind: "auto" },
+        { x: 29, kind: "taxi" },
+        { x: 41, kind: "auto" },
+      ].map(({ x, kind }) =>
+        kind === "auto" ? (
+          <group key={`veh-${x}`} position={[x, -0.25, 22.4]}>
+            {[-0.65, 0.7].map((wx) =>
+              [-0.52, 0.52].map((wz) => (
+                <mesh
+                  key={`aw-${wx}-${wz}`}
+                  position={[wx, 0.16, wz]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                >
+                  <cylinderGeometry args={[0.16, 0.16, 0.12, 10]} />
+                  <meshStandardMaterial color="#1E293B" roughness={0.85} />
+                </mesh>
+              ))
+            )}
+            <mesh position={[0, 0.48, 0]} castShadow>
+              <boxGeometry args={[2.0, 0.55, 1.08]} />
+              <meshStandardMaterial color="#15803D" roughness={0.55} />
+            </mesh>
+            <mesh position={[-0.12, 1.02, 0]} castShadow>
+              <boxGeometry args={[1.55, 0.56, 1.04]} />
+              <meshStandardMaterial color="#FACC15" roughness={0.5} />
+            </mesh>
+            <mesh position={[0.66, 0.88, 0]}>
+              <boxGeometry args={[0.08, 0.36, 0.88]} />
+              <meshStandardMaterial color="#334155" roughness={0.25} />
+            </mesh>
+          </group>
+        ) : (
+          <group key={`veh-${x}`} position={[x, -0.25, 22.5]}>
+            {[-1.05, 1.05].map((wx) =>
+              [-0.68, 0.68].map((wz) => (
+                <mesh
+                  key={`tw-${wx}-${wz}`}
+                  position={[wx, 0.2, wz]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                >
+                  <cylinderGeometry args={[0.2, 0.2, 0.14, 10]} />
+                  <meshStandardMaterial color="#1E293B" roughness={0.85} />
+                </mesh>
+              ))
+            )}
+            <mesh position={[0, 0.46, 0]} castShadow>
+              <boxGeometry args={[3.4, 0.52, 1.42]} />
+              <meshStandardMaterial color="#E2E8F0" roughness={0.45} metalness={0.2} />
+            </mesh>
+            <mesh position={[0.1, 0.9, 0]} castShadow>
+              <boxGeometry args={[1.85, 0.42, 1.28]} />
+              <meshStandardMaterial color="#334155" roughness={0.3} />
+            </mesh>
+          </group>
+        )
+      )}
+
+      {/* Detailed Indian Railway Substation Kiosks & Entry Pavilions on Foreground Lawn */}
+      {[
+        { x: -34, z: 37.5, label: "SUB-STATION • 25kV" },
+        { x: 34, z: 37.5, label: "EXIT GATE 2" },
+      ].map((kiosk, idx) => (
+        <group key={`kiosk-${idx}`} position={[kiosk.x, 0, kiosk.z]}>
+          {/* Concrete curb apron */}
+          <mesh position={[0, -0.2, 0]} receiveShadow>
+            <boxGeometry args={[7.4, 0.16, 4.8]} />
+            <meshStandardMaterial color="#CBD5E1" roughness={0.85} />
+          </mesh>
+          {/* Main masonry kiosk body */}
+          <mesh position={[0, 1.15, 0]} castShadow receiveShadow>
+            <boxGeometry args={[5.8, 2.6, 3.4]} />
+            <meshStandardMaterial color="#E5D8C5" roughness={0.8} />
+          </mesh>
+          {/* Recessed dark metal shutter doors / louvers */}
+          {[-1.3, 1.3].map((dx) => (
+            <mesh key={`sh-${dx}`} position={[dx, 0.95, -1.72]}>
+              <boxGeometry args={[1.8, 1.9, 0.08]} />
+              <meshStandardMaterial color="#334155" metalness={0.6} roughness={0.4} />
+            </mesh>
+          ))}
+          {/* Roof overhang + outdoor AC condenser unit */}
+          <mesh position={[0, 2.55, 0]} castShadow>
+            <boxGeometry args={[6.4, 0.22, 4.0]} />
+            <meshStandardMaterial color="#64748B" roughness={0.55} />
+          </mesh>
+          <mesh position={[2.1, 2.95, 0.7]} castShadow>
+            <boxGeometry args={[0.9, 0.65, 0.55]} />
+            <meshStandardMaterial color="#CBD5E1" roughness={0.5} />
+          </mesh>
+          {/* Signage plate */}
+          <mesh position={[0, 2.15, -1.74]}>
+            <boxGeometry args={[3.2, 0.36, 0.06]} />
+            <meshStandardMaterial color="#0F3D73" roughness={0.35} />
+          </mesh>
+          {/* Perimeter bollards */}
+          {[-3.2, -1.6, 0, 1.6, 3.2].map((bx) => (
+            <mesh key={`bol-${bx}`} position={[bx, 0.25, -2.15]} castShadow>
+              <cylinderGeometry args={[0.07, 0.08, 0.72, 8]} />
+              <meshStandardMaterial color="#F59E0B" roughness={0.45} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
       {/* Right-Side Manicured Lawn Green (#4A7C3A) */}
       <mesh position={[0, -0.27, 42.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[280, 19]} />
+        <planeGeometry args={[1120, 19]} />
         <meshStandardMaterial color="#4A7C3A" roughness={0.92} />
+      </mesh>
+
+      {/* Riverside Promenade Walkway & Low Stone Parapet */}
+      <mesh position={[0, -0.24, 51.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[1120, 2.4]} />
+        <meshStandardMaterial color="#CBD5E1" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.05, 52.6]} receiveShadow>
+        <boxGeometry args={[1120, 0.55, 0.32]} />
+        <meshStandardMaterial color="#94A3B8" roughness={0.82} />
       </mesh>
 
       {/* Multi-Cluster Shrubs */}
@@ -651,11 +807,62 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
         <meshStandardMaterial color="#3F6B35" roughness={0.8} />
       </instancedMesh>
 
-      {/* Subtle Distant River Reflection (#9CC3D5) */}
-      <mesh position={[0, -0.28, 66]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[320, 28]} />
+      {/* Subtle Distant River Reflection (#9CC3D5) & Far-Bank Waterfront */}
+      <mesh position={[0, -0.28, 70]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[760, 42]} />
         <meshStandardMaterial color="#9CC3D5" roughness={0.22} metalness={0.35} />
       </mesh>
+      <mesh position={[0, 0.05, 91.2]} receiveShadow>
+        <boxGeometry args={[760, 0.6, 0.5]} />
+        <meshStandardMaterial color="#94A3B8" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, -0.26, 118]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[760, 54]} />
+        <meshStandardMaterial color="#4A7C3A" roughness={0.92} />
+      </mesh>
+      {[-150, -105, -60, -15, 30, 75, 120, 165].map((bx) => (
+        <group key={`fb-${bx}`} position={[bx, 0, 108]}>
+          <mesh position={[0, -0.22, 0]} receiveShadow>
+            <boxGeometry args={[20, 0.16, 14]} />
+            <meshStandardMaterial color="#94A3B8" roughness={0.88} />
+          </mesh>
+          <mesh position={[0, 3.6, 0]} castShadow receiveShadow>
+            <boxGeometry args={[16, 7.6, 10]} />
+            <meshStandardMaterial color="#D6B4A2" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 7.7, 0]} castShadow>
+            <boxGeometry args={[16.8, 0.6, 10.8]} />
+            <meshStandardMaterial color="#64748B" roughness={0.75} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Colonial-Era Masonry Station Annex & Signal Cabin on Perimeter */}
+      {[
+        { x: -56, z: -18.2, w: 16, d: 5.4, h: 4.6 },
+        { x: 58, z: 16.0, w: 14, d: 5.2, h: 4.2 },
+      ].map((annex, idx) => (
+        <group key={`annex-${idx}`} position={[annex.x, 0, annex.z]}>
+          {/* Sidewalk plinth + soft contact shadow */}
+          <mesh position={[0, -0.22, 0]} receiveShadow>
+            <boxGeometry args={[annex.w + 2.4, 0.16, annex.d + 2.2]} />
+            <meshStandardMaterial color="#CBD5E1" roughness={0.84} />
+          </mesh>
+          <mesh position={[0, annex.h / 2 - 0.14, 0]} castShadow receiveShadow>
+            <boxGeometry args={[annex.w, annex.h, annex.d]} />
+            <meshStandardMaterial color="#B96B52" roughness={0.82} />
+          </mesh>
+          {/* Sandstone cornice & pitched roof */}
+          <mesh position={[0, annex.h + 0.05, 0]} castShadow>
+            <boxGeometry args={[annex.w + 0.8, 0.35, annex.d + 0.8]} />
+            <meshStandardMaterial color="#E5D8C5" roughness={0.78} />
+          </mesh>
+          <mesh position={[0, annex.h + 0.65, 0]} castShadow>
+            <boxGeometry args={[annex.w - 0.6, 0.9, annex.d - 0.6]} />
+            <meshStandardMaterial color="#475569" roughness={0.72} />
+          </mesh>
+        </group>
+      ))}
 
       {/* ==================== 4 GROUND BROAD-GAUGE TRACKS ==================== */}
       {GROUND_TRACK_ZS.map((tz) => (
@@ -725,11 +932,33 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
               <meshStandardMaterial color="#F1F5F9" roughness={0.45} metalness={0.2} />
             </mesh>
             {[-4.5, 4.5].map((bx) => (
-              <mesh key={bx} position={[bx, 0.28, 0]} castShadow>
-                <boxGeometry args={[2.4, 0.48, 0.72]} />
-                <meshStandardMaterial color="#8B5A3C" roughness={0.75} />
-              </mesh>
+              <group key={bx} position={[bx, 0, 0]}>
+                {/* Slatted wooden bench with dark metal legs & armrests */}
+                <mesh position={[0, 0.34, 0]} castShadow>
+                  <boxGeometry args={[2.4, 0.1, 0.68]} />
+                  <meshStandardMaterial color="#8B5A3C" roughness={0.72} />
+                </mesh>
+                <mesh position={[0, 0.62, -0.28]} castShadow>
+                  <boxGeometry args={[2.4, 0.36, 0.08]} />
+                  <meshStandardMaterial color="#8B5A3C" roughness={0.72} />
+                </mesh>
+                {[-1.05, 1.05].map((lx) => (
+                  <mesh key={`bl-${lx}`} position={[lx, 0.24, 0]} castShadow>
+                    <boxGeometry args={[0.1, 0.48, 0.66]} />
+                    <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.35} />
+                  </mesh>
+                ))}
+              </group>
             ))}
+            {/* Stainless-steel trash bin & drinking water cooler */}
+            <mesh position={[-8.2, 0.42, 0.6]} castShadow>
+              <cylinderGeometry args={[0.22, 0.2, 0.84, 10]} />
+              <meshStandardMaterial color="#CBD5E1" metalness={0.85} roughness={0.25} />
+            </mesh>
+            <mesh position={[8.2, 0.55, 0.5]} castShadow>
+              <boxGeometry args={[0.9, 1.1, 0.65]} />
+              <meshStandardMaterial color="#94A3B8" metalness={0.75} roughness={0.3} />
+            </mesh>
           </group>
         ))}
 
@@ -813,9 +1042,11 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
         ))}
       </group>
 
-        {/* ==================== ELEVATED CONCRETE VIADUCT (Y = 11.2m, -220..+44 straight, then turning into City) ==================== */}
+        {/* ==================== ELEVATED CONCRETE VIADUCT (Y = 11.2m, -550..+44 straight, then turning into City) ==================== */}
       <group>
-        {[-182, -156, -130, -104, -78, -52, -26, 0, 26, 44].map((px) => (
+        {[
+          -546, -520, -494, -468, -442, -416, -390, -364, -338, -312, -286, -260, -234, -208, -182, -156, -130, -104, -78, -52, -26, 0, 26, 44,
+        ].map((px) => (
           <mesh
             key={px}
             geometry={pierGeo}
@@ -826,25 +1057,25 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
             <meshStandardMaterial color="#D8C7B0" roughness={0.82} />
           </mesh>
         ))}
-        {/* Straight viaduct section (-220 to +44, len=264, center=-88) */}
-        <mesh position={[-88, VIADUCT_Y - 0.55, VIADUCT_Z]} castShadow receiveShadow>
-          <boxGeometry args={[264, 1.1, 5.2]} />
+        {/* Straight viaduct section (-550 to +44, len=594, center=-253) */}
+        <mesh position={[-253, VIADUCT_Y - 0.55, VIADUCT_Z]} castShadow receiveShadow>
+          <boxGeometry args={[594, 1.1, 5.2]} />
           <meshStandardMaterial color="#D8C7B0" roughness={0.8} />
         </mesh>
-        <mesh position={[-88, VIADUCT_Y - 1.12, VIADUCT_Z]}>
-          <boxGeometry args={[264, 0.08, 4.4]} />
+        <mesh position={[-253, VIADUCT_Y - 1.12, VIADUCT_Z]}>
+          <boxGeometry args={[594, 0.08, 4.4]} />
           <meshStandardMaterial color="#807D76" roughness={0.9} />
         </mesh>
         {[-2.48, 2.48].map((pz, idx) => (
-          <mesh key={idx} position={[-88, VIADUCT_Y + 0.45, VIADUCT_Z + pz]} castShadow>
-            <boxGeometry args={[264, 0.9, 0.24]} />
+          <mesh key={idx} position={[-253, VIADUCT_Y + 0.45, VIADUCT_Z + pz]} castShadow>
+            <boxGeometry args={[594, 0.9, 0.24]} />
             <meshStandardMaterial color="#D8C7B0" roughness={0.78} />
           </mesh>
         ))}
-        <mesh geometry={railGeo} position={[-88, VIADUCT_Y, VIADUCT_Z - 0.78]} castShadow>
+        <mesh geometry={railGeo} position={[-506, VIADUCT_Y, VIADUCT_Z - 0.78]} castShadow>
           <meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.28} />
         </mesh>
-        <mesh geometry={railGeo} position={[-88, VIADUCT_Y, VIADUCT_Z + 0.78]} castShadow>
+        <mesh geometry={railGeo} position={[-506, VIADUCT_Y, VIADUCT_Z + 0.78]} castShadow>
           <meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.28} />
         </mesh>
 
@@ -877,6 +1108,50 @@ export const StationInfrastructure: React.FC<StationInfrastructureProps> = ({
           <meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.28} />
         </mesh>
         <Line points={turnOhePoints} color="#475569" lineWidth={1.1} />
+
+        {/* Adjacent Urban Metro Interchange Terminal along the curved viaduct */}
+        <group
+          position={[turnTerminal.x, 0, turnTerminal.z]}
+          rotation={[0, turnTerminal.yaw, 0]}
+        >
+          {/* Ground plaza & glazed concourse core */}
+          <mesh position={[0, -0.2, 2.2]} receiveShadow>
+            <boxGeometry args={[28, 0.2, 14]} />
+            <meshStandardMaterial color="#CBD5E1" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 5.4, 3.4]} castShadow>
+            <boxGeometry args={[10, 11.2, 5.2]} />
+            <meshPhysicalMaterial
+              color="#5A7684"
+              transparent
+              opacity={0.72}
+              roughness={0.14}
+              clearcoat={1.0}
+            />
+          </mesh>
+          {/* Elevated terminal platform & yellow tactile edge */}
+          <mesh position={[0, VIADUCT_Y - 0.12, 3.8]} castShadow receiveShadow>
+            <boxGeometry args={[26, 0.36, 3.2]} />
+            <meshStandardMaterial color="#64748B" roughness={0.72} />
+          </mesh>
+          <mesh position={[0, VIADUCT_Y + 0.08, 2.35]}>
+            <boxGeometry args={[26, 0.02, 0.3]} />
+            <meshStandardMaterial color="#F5B700" roughness={0.55} />
+          </mesh>
+          {/* Terminal canopy roof + fascia + warm LED */}
+          <mesh position={[0, VIADUCT_Y + 4.4, 2.0]} castShadow>
+            <boxGeometry args={[27, 0.26, 7.8]} />
+            <meshStandardMaterial color="#CBD5E1" metalness={0.75} roughness={0.28} />
+          </mesh>
+          <mesh position={[0, VIADUCT_Y + 4.22, 2.0]}>
+            <boxGeometry args={[25, 0.08, 0.3]} />
+            <meshStandardMaterial
+              color="#FEF3C7"
+              emissive="#FEF3C7"
+              emissiveIntensity={1.6}
+            />
+          </mesh>
+        </group>
 
         {/* ==================== ELEVATED INDIAN METRO STATION (Y = 11.2m) ==================== */}
         <group>

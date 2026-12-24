@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppMode } from "@/context/AppModeContext";
 import { cn } from "@/lib/utils";
 
@@ -271,6 +271,64 @@ const STAGES: Array<{
   { id: "fallback", label: "Fallback", readout: "Fallback · Active" },
 ];
 
+const LOOP_DURATION_SEC = 18;
+const OFF_START_X = -390;
+const PARK_X = -12;
+const OFF_END_X = 390;
+
+function easeOutCubic(p: number): number {
+  const c = Math.max(0, Math.min(1, p));
+  return 1 - Math.pow(1 - c, 3);
+}
+
+function easeInQuad(p: number): number {
+  const c = Math.max(0, Math.min(1, p));
+  return c * c;
+}
+
+function easeInOutCubic(p: number): number {
+  const c = Math.max(0, Math.min(1, p));
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
+function computeTrainPositions(tSec: number): {
+  t1X: number;
+  t2X: number;
+  t3X: number;
+  phase: HeroRelayStage;
+} {
+  // 1. Train 1 (Inbound Express, 0s -> 6.5s)
+  let t1X = OFF_END_X;
+  if (tSec < 2.4) {
+    t1X = OFF_START_X + easeOutCubic(tSec / 2.4) * (PARK_X - OFF_START_X);
+  } else if (tSec < 3.9) {
+    t1X = PARK_X;
+  } else if (tSec < 6.5) {
+    t1X = PARK_X + easeInQuad((tSec - 3.9) / 2.6) * (OFF_END_X - PARK_X);
+  }
+
+  // 2. Train 2 (Connecting Express, holds standby at PF 2 until 5.5s, exits 5.5s -> 10.0s)
+  let t2X = OFF_END_X;
+  if (tSec < 5.5) {
+    t2X = PARK_X;
+  } else if (tSec < 10.0) {
+    t2X = PARK_X + easeInOutCubic((tSec - 5.5) / 4.5) * (OFF_END_X - PARK_X);
+  }
+
+  // 3. Train 3 (Fallback Express, enters 9.0s -> 12.0s, holds 12.0s -> 15.0s, exits 15.0s -> 18.0s)
+  let t3X = OFF_START_X;
+  if (tSec >= 9.0 && tSec < 12.0) {
+    t3X = OFF_START_X + easeOutCubic((tSec - 9.0) / 3.0) * (PARK_X - OFF_START_X);
+  } else if (tSec >= 12.0 && tSec < 15.0) {
+    t3X = PARK_X;
+  } else if (tSec >= 15.0) {
+    t3X = PARK_X + easeInQuad((tSec - 15.0) / 3.0) * (OFF_END_X - PARK_X);
+  }
+
+  const phase: HeroRelayStage = tSec < 5.5 ? "track" : tSec < 9.0 ? "transfer" : "fallback";
+  return { t1X, t2X, t3X, phase };
+}
+
 export function RailHeroIllustration({
   telemetryBadge = "Live telemetry",
   train1,
@@ -281,16 +339,56 @@ export function RailHeroIllustration({
   const { isOps } = useAppMode();
   const reduceMotion = useReducedMotion() ?? false;
   const [stage, setStage] = useState<HeroRelayStage>("track");
-  const [autoCycle, setAutoCycle] = useState(true);
+  const loopClockRef = useRef<number>(0);
+  const t1GroupRef = useRef<SVGGElement | null>(null);
+  const t2GroupRef = useRef<SVGGElement | null>(null);
+  const t3GroupRef = useRef<SVGGElement | null>(null);
+
+  // Lane Y offsets
+  const L1_Y = -34;
+  const PF12_Y = -18;
+  const L2_Y = 0;
+  const PF3_Y = 18;
+  const L3_Y = 34;
+
+  const toDelta = (x: number, y: number): [number, number] => {
+    const [ax, ay] = iso(x, y, 0);
+    const [bx, by] = iso(0, y, 0);
+    return [ax - bx, ay - by];
+  };
 
   useEffect(() => {
-    if (!autoCycle || reduceMotion) return;
-    const order: HeroRelayStage[] = ["track", "transfer", "fallback"];
-    const timer = window.setInterval(() => {
-      setStage((prev) => order[(order.indexOf(prev) + 1) % order.length]);
-    }, 3400);
-    return () => window.clearInterval(timer);
-  }, [autoCycle, reduceMotion]);
+    const applyPositions = (tSec: number) => {
+      const { t1X, t2X, t3X, phase } = reduceMotion
+        ? { t1X: PARK_X, t2X: PARK_X, t3X: PARK_X, phase: "track" as HeroRelayStage }
+        : computeTrainPositions(tSec);
+
+      const [d1x, d1y] = toDelta(t1X, L1_Y);
+      const [d2x, d2y] = toDelta(t2X, L2_Y);
+      const [d3x, d3y] = toDelta(t3X, L3_Y);
+
+      if (t1GroupRef.current) t1GroupRef.current.setAttribute("transform", `translate(${d1x}, ${d1y})`);
+      if (t2GroupRef.current) t2GroupRef.current.setAttribute("transform", `translate(${d2x}, ${d2y})`);
+      if (t3GroupRef.current) t3GroupRef.current.setAttribute("transform", `translate(${d3x}, ${d3y})`);
+
+      setStage((prev) => (prev === phase ? prev : phase));
+    };
+
+    applyPositions(loopClockRef.current);
+    if (reduceMotion) return undefined;
+
+    let lastTs = performance.now();
+    let rafId = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      loopClockRef.current = (loopClockRef.current + dt) % LOOP_DURATION_SEC;
+      applyPositions(loopClockRef.current);
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [reduceMotion]);
 
   const active = STAGES.find((s) => s.id === stage) ?? STAGES[0];
   const dynamicReadout =
@@ -309,50 +407,24 @@ export function RailHeroIllustration({
     stage === "fallback" ? "#F59E0B" : stage === "transfer" ? "#0284C7" : "#10B981";
 
   const handleSelect = (next: HeroRelayStage) => {
-    setAutoCycle(false);
+    loopClockRef.current = next === "track" ? 0 : next === "transfer" ? 5.5 : 9.0;
     setStage(next);
   };
 
-  // Lane Y offsets
-  const L1_Y = -34;
-  const PF12_Y = -18;
-  const L2_Y = 0;
-  const PF3_Y = 18;
-  const L3_Y = 34;
-
-  // Train X offsets synced to active tab: full corridor glide; T2 clears before Fallback moves
-  const t1X = stage === "track" ? 72 : stage === "transfer" ? -18 : -58;
-  const t2X = stage === "track" ? -42 : stage === "transfer" ? 68 : 138;
-  const t3X = stage === "fallback" ? 84 : -48;
-
-  const [t1Dx, t1Dy] = (() => {
-    const [ax, ay] = iso(t1X, L1_Y, 0);
-    const [bx, by] = iso(0, L1_Y, 0);
-    return [ax - bx, ay - by];
-  })();
-
-  const [t2Dx, t2Dy] = (() => {
-    const [ax, ay] = iso(t2X, L2_Y, 0);
-    const [bx, by] = iso(0, L2_Y, 0);
-    return [ax - bx, ay - by];
-  })();
-
-  const [t3Dx, t3Dy] = (() => {
-    const [ax, ay] = iso(t3X, L3_Y, 0);
-    const [bx, by] = iso(0, L3_Y, 0);
-    return [ax - bx, ay - by];
-  })();
+  const [park1Dx, park1Dy] = toDelta(PARK_X, L1_Y);
+  const [park2Dx, park2Dy] = toDelta(PARK_X, L2_Y);
+  const [park3Dx, park3Dy] = toDelta(PARK_X, L3_Y);
 
   const pillAnchor =
     stage === "track"
-      ? iso(t1X + 4, L1_Y, 36)
+      ? iso(34, L1_Y, 44)
       : stage === "transfer"
-        ? iso(t2X - 10, PF12_Y, 44)
-        : iso(t3X + 4, L3_Y, 36);
+        ? iso(24, PF12_Y, 46)
+        : iso(34, L3_Y, 44);
 
-  const pf1Pos = iso(-155, PF12_Y - 2, 12);
-  const pf2Pos = iso(-95, PF12_Y + 4, 12);
-  const pf3Pos = iso(-135, PF3_Y, 12);
+  const pf1Pos = iso(-165, PF12_Y - 4, 14);
+  const pf2Pos = iso(-95, PF12_Y + 6, 14);
+  const pf3Pos = iso(-145, PF3_Y + 4, 14);
 
   return (
     <div className="flex flex-col gap-3.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--kr-shadow-card)] sm:p-5">
@@ -609,13 +681,11 @@ export function RailHeroIllustration({
             })}
           </g>
 
-          {/* ==================== TRAINS ON ALL 3 LANES ==================== */}
-          {/* Lane 1: Track Train (Teal #0E7490) */}
-          <motion.g
-            animate={{ x: t1Dx, y: t1Dy }}
-            transition={
-              reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 120, damping: 20 }
-            }
+          {/* ==================== TRAINS ON ALL 3 LANES (18s Choreographed Loop) ==================== */}
+          {/* Lane 1: Inbound Express (0s -> 6.5s) */}
+          <g
+            ref={t1GroupRef}
+            transform={`translate(${park1Dx}, ${park1Dy})`}
             opacity={stage === "fallback" ? 0.55 : 1}
           >
             <g transform={`translate(${iso(0, L1_Y, 0)[0] - OX}, ${iso(0, L1_Y, 0)[1] - OY})`}>
@@ -628,15 +698,13 @@ export function RailHeroIllustration({
                 headlightColor="#FEF08A"
               />
             </g>
-          </motion.g>
+          </g>
 
-          {/* Lane 2: Transfer Train (Sky-Blue #0284C7 — moves in Transfer, clears before Fallback) */}
-          <motion.g
-            animate={{ x: t2Dx, y: t2Dy }}
-            transition={
-              reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 120, damping: 20 }
-            }
-            opacity={stage === "fallback" ? 0.5 : stage === "track" ? 0.65 : 1}
+          {/* Lane 2: Connecting Express (Standby 0s -> 5.5s, Exits 5.5s -> 10.0s) */}
+          <g
+            ref={t2GroupRef}
+            transform={`translate(${park2Dx}, ${park2Dy})`}
+            opacity={stage === "fallback" ? 0.5 : stage === "track" ? 0.72 : 1}
           >
             <g transform={`translate(${iso(0, L2_Y, 0)[0] - OX}, ${iso(0, L2_Y, 0)[1] - OY})`}>
               <IsometricMiniConsist
@@ -648,15 +716,13 @@ export function RailHeroIllustration({
                 headlightColor="#BAE6FD"
               />
             </g>
-          </motion.g>
+          </g>
 
-          {/* Lane 3: Fallback Train (Amber #F59E0B) */}
-          <motion.g
-            animate={{ x: t3Dx, y: t3Dy }}
-            transition={
-              reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 120, damping: 20 }
-            }
-            opacity={stage === "fallback" ? 1 : 0.6}
+          {/* Lane 3: Fallback Express (Enters 9s -> 12s, Holds 12s -> 15s, Exits 15s -> 18s) */}
+          <g
+            ref={t3GroupRef}
+            transform={`translate(${park3Dx}, ${park3Dy})`}
+            opacity={stage === "fallback" ? 1 : 0.7}
           >
             <g transform={`translate(${iso(0, L3_Y, 0)[0] - OX}, ${iso(0, L3_Y, 0)[1] - OY})`}>
               <IsometricMiniConsist
@@ -668,7 +734,7 @@ export function RailHeroIllustration({
                 headlightColor="#FDE047"
               />
             </g>
-          </motion.g>
+          </g>
 
           {/* ==================== ELEVATED CONNECTING FOOTBRIDGE & OHE PORTALS ==================== */}
           {/* Footbridge spanning all 3 lanes at X = -12..+12 */}
@@ -684,15 +750,27 @@ export function RailHeroIllustration({
             right={isOps ? "#0F172A" : "#94A3B8"}
           />
 
-          {/* Animated Transfer Arc over Footbridge when Transfer tab is active */}
+          {/* Animated Transfer Arc + Junction Handoff Pulse when Transfer tab is active */}
           {stage === "transfer" && (
-            <path
-              d={`M ${iso(0, L1_Y, 24)[0]} ${iso(0, L1_Y, 24)[1]} Q ${iso(-8, PF12_Y, 36)[0]} ${iso(-8, PF12_Y, 36)[1]} ${iso(10, L2_Y, 24)[0]} ${iso(10, L2_Y, 24)[1]}`}
-              fill="none"
-              stroke="#0284C7"
-              strokeWidth="2.2"
-              strokeDasharray="4 3"
-            />
+            <g>
+              <motion.circle
+                cx={iso(0, PF12_Y, 10)[0]}
+                cy={iso(0, PF12_Y, 10)[1]}
+                r={10}
+                fill="none"
+                stroke="#00B4D8"
+                strokeWidth="2.5"
+                animate={reduceMotion ? undefined : { r: [8, 22], opacity: [0.9, 0] }}
+                transition={{ duration: 1.4, repeat: Infinity, ease: "easeOut" }}
+              />
+              <path
+                d={`M ${iso(0, L1_Y, 24)[0]} ${iso(0, L1_Y, 24)[1]} Q ${iso(-8, PF12_Y, 36)[0]} ${iso(-8, PF12_Y, 36)[1]} ${iso(10, L2_Y, 24)[0]} ${iso(10, L2_Y, 24)[1]}`}
+                fill="none"
+                stroke="#00B4D8"
+                strokeWidth="2.2"
+                strokeDasharray="4 3"
+              />
+            </g>
           )}
 
           {/* Steel OHE Portal Frames at X = -115 and +115 */}

@@ -7,9 +7,10 @@ import {
   Scale,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { BrandMark } from "@/components/shell/BrandMark";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Dock, DockIcon, DockItem, DockLabel } from "@/components/ui/dock";
+import { MeniscusTabBar } from "@/components/ui/meniscus-liquid-tab-bar";
 import { MonitoringBadge, StatusBadge } from "@/components/ui/status-badge";
 import type { RiskStatus, TripRecord } from "@/types/api";
 
@@ -59,26 +60,17 @@ export function AppShell({
       </a>
 
       {/* Single-Row Top Navigation Bar (Full-Width, Zero Sidebar) */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--page)]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          {/* Left: Brand Mark + Active Corridor Chip */}
-          <div className="flex min-w-0 items-center gap-3">
+      <header className="sticky top-0 z-30 h-16 overflow-visible border-b border-[var(--border)] bg-[var(--page)]/95 backdrop-blur-md md:h-[72px]">
+        <div className="flex h-full w-full items-center justify-between gap-3 pl-2 pr-3 md:pl-3 md:pr-6">
+          {/* Left: Outer Brand Lockup + Active Corridor Chip */}
+          <div className="flex min-w-0 items-center justify-start gap-4 overflow-visible whitespace-nowrap">
             <button
               type="button"
               onClick={() => onNavigate("overview")}
-              className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[10px] px-1 py-0.5 text-left transition-colors hover:bg-[var(--surface-mist)]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="flex shrink-0 cursor-pointer items-center overflow-visible whitespace-nowrap leading-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-aqua)]"
               aria-label="FogLine Overview"
             >
-              <BrandMark className="h-8 w-8 shrink-0" />
-              <div className="min-w-0">
-                <div className="font-[family-name:var(--kr-font-display)] text-sm font-extrabold tracking-tight sm:text-[15px]">
-                  <span className="text-[var(--text)]">Fog</span>
-                  <span className="text-[var(--action)]">Line</span>
-                </div>
-                <div className="hidden text-[10px] font-medium text-[var(--text-muted)] xl:block">
-                  Rail Companion
-                </div>
-              </div>
+              <BrandLogo variant="lockup" />
             </button>
 
             {activeTrip ? (
@@ -152,51 +144,67 @@ export function AppShell({
       {/* Full-Width Workspace Container */}
       <main
         id="main-content"
-        className="mx-auto w-full max-w-[1440px] flex-1 px-3 pt-5 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-8"
+        className={
+          activeRoute === "radar" && activeTrip
+            ? "mx-auto w-full flex-1 px-3 pt-0 pb-[calc(128px+env(safe-area-inset-bottom))] sm:px-6 lg:max-w-none lg:px-0 lg:pt-0 lg:pb-0 lg:h-[calc(100dvh-72px)] lg:overflow-hidden"
+            : "mx-auto w-full max-w-[1440px] flex-1 px-3 pt-5 pb-[calc(128px+env(safe-area-inset-bottom))] sm:px-6 md:pb-8"
+        }
       >
         {children}
       </main>
 
-      {/* Mobile Floating Bottom Icon-Only Dock (< 768px) */}
-      <div className="pointer-events-auto fixed bottom-3 left-1/2 z-40 -translate-x-1/2 pb-[env(safe-area-inset-bottom)] md:hidden">
-        <Dock
-          aria-label="Mobile navigation"
-          className="gap-1.5 border border-[var(--border)] bg-white/90 px-3 py-2 shadow-lg backdrop-blur-md"
-        >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeRoute === item.id;
-            return (
-              <DockItem
-                key={item.id}
-                active={active}
-                disableMagnification
-                onClick={() => onNavigate(item.id)}
-                ariaCurrent={active ? "page" : undefined}
-                ariaLabel={item.label}
-                className="h-11 w-11 px-0 py-0"
-              >
-                <DockIcon>
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </DockIcon>
-                <DockLabel tooltipOnly>{item.label}</DockLabel>
-              </DockItem>
-            );
-          })}
-          {onReplayIntro ? (
-            <DockItem
-              disableMagnification
-              onClick={onReplayIntro}
-              ariaLabel="Replay Intro"
-              className="h-11 w-11 px-0 py-0"
-            >
-              <DockIcon>
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              </DockIcon>
-              <DockLabel tooltipOnly>Replay Intro</DockLabel>
-            </DockItem>
-          ) : null}
-        </Dock>
+      {/* Mobile Floating Liquid Meniscus Dock (< 768px) */}
+      <div className="pointer-events-auto fixed bottom-3 left-1/2 z-50 -translate-x-1/2 px-3 pb-[env(safe-area-inset-bottom)] md:hidden">
+        <MeniscusTabBar
+          theme="light"
+          activeTab={activeRoute}
+          onTabChange={(id) => {
+            if (id === "intro") {
+              onReplayIntro?.();
+              return;
+            }
+            if (id === "radar" && activeRoute === "radar" && activeTrip) {
+              window.dispatchEvent(
+                new CustomEvent("fogline:sheet-snap", {
+                  detail: { snap: "peek", recenter: true },
+                }),
+              );
+              return;
+            }
+            onNavigate(id as AppRoute);
+          }}
+          tabs={[
+            {
+              id: "overview",
+              label: "Overview",
+              icon: <Compass className="h-4 w-4" aria-hidden="true" />,
+            },
+            {
+              id: "journey",
+              label: "Journey",
+              icon: <Route className="h-4 w-4" aria-hidden="true" />,
+            },
+            {
+              id: "radar",
+              label: "Map",
+              icon: <Radar className="h-4 w-4" aria-hidden="true" />,
+            },
+            {
+              id: "about",
+              label: "Policy",
+              icon: <Scale className="h-4 w-4" aria-hidden="true" />,
+            },
+            ...(onReplayIntro
+              ? [
+                  {
+                    id: "intro",
+                    label: "Intro",
+                    icon: <RotateCcw className="h-4 w-4" aria-hidden="true" />,
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
     </div>
   );

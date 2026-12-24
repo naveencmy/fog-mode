@@ -13,7 +13,9 @@ import {
 } from "@react-three/drei";
 import * as THREE from "three";
 import { Pause, Play, RotateCcw } from "lucide-react";
+import { resolveStationDisplayName, resolveTrainName } from "@/lib/railCopy";
 import { CityEnvironment } from "./CityEnvironment";
+import { resolveCorridorTheme } from "./cityThemes";
 import { ElevatedMetroConsist } from "./ElevatedMetroConsist";
 import { IndianRailConsist } from "./IndianRailConsist";
 import {
@@ -147,17 +149,43 @@ const SunHaloSprite: React.FC = () => {
   );
 };
 
-const MorningMistRibbons: React.FC = () => {
+const MorningMistRibbons: React.FC<{ fogVelocityKmh?: number | null; reducedMotion?: boolean }> = ({
+  fogVelocityKmh,
+  reducedMotion = false,
+}) => {
   const ribbonRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const mistTex = useMemo(() => {
+    const size = 128;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d")!;
+    const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 64);
+    grad.addColorStop(0, "rgba(244, 247, 249, 0.85)");
+    grad.addColorStop(0.55, "rgba(232, 241, 248, 0.38)");
+    grad.addColorStop(1, "rgba(232, 241, 248, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
+
+  useEffect(() => () => mistTex.dispose(), [mistTex]);
+
+  // Scale mist density from corridor velocity (lower speed = denser ground-hugging mist)
+  const vel = typeof fogVelocityKmh === "number" ? fogVelocityKmh : 65;
+  const densityScale = THREE.MathUtils.clamp(1.65 - vel / 90, 0.65, 1.55);
 
   useFrame((state) => {
+    if (reducedMotion) return;
     const t = state.clock.elapsedTime;
-    const offsets = [0, 14, -18];
-    const speeds = [1.4, -1.1, 0.9];
-    for (let i = 0; i < 3; i++) {
+    const offsets = [0, 18, -22, 12];
+    const speeds = [1.1, -0.9, 0.75, -1.0];
+    for (let i = 0; i < 4; i++) {
       const m = ribbonRefs.current[i];
       if (m) {
-        m.position.x = offsets[i] + Math.sin(t * 0.08 * speeds[i] + i) * 18;
+        m.position.x = offsets[i] + Math.sin(t * 0.06 * speeds[i] + i) * 16;
       }
     }
   });
@@ -165,9 +193,10 @@ const MorningMistRibbons: React.FC = () => {
   return (
     <group>
       {[
-        { y: 4.5, z: -26, w: 150, h: 7.5, op: 0.1 },
-        { y: 2.8, z: -48, w: 190, h: 10.0, op: 0.12 },
-        { y: 2.2, z: 46, w: 170, h: 6.5, op: 0.08 },
+        { y: 1.4, z: -24, w: 190, h: 12, op: 0.14 },
+        { y: 2.0, z: -52, w: 240, h: 16, op: 0.16 },
+        { y: 1.2, z: 38, w: 210, h: 12, op: 0.12 },
+        { y: 1.6, z: 76, w: 240, h: 14, op: 0.15 },
       ].map((r, idx) => (
         <mesh
           key={idx}
@@ -175,14 +204,14 @@ const MorningMistRibbons: React.FC = () => {
             ribbonRefs.current[idx] = el;
           }}
           position={[0, r.y, r.z]}
+          rotation={[-Math.PI / 2, 0, 0]}
         >
           <planeGeometry args={[r.w, r.h]} />
           <meshBasicMaterial
-            color="#F4F7F9"
+            map={mistTex}
             transparent
-            opacity={r.op}
+            opacity={Math.min(0.28, r.op * densityScale)}
             depthWrite={false}
-            side={THREE.DoubleSide}
           />
         </mesh>
       ))}
@@ -192,13 +221,13 @@ const MorningMistRibbons: React.FC = () => {
 
 const BoundedCameraControls: React.FC = () => {
   const { camera, size } = useThree();
-  const isMobile = size.width < 640;
-  const minSafeZoom = isMobile
-    ? Math.max(4.5, size.width / 82)
-    : Math.max(9.5, Math.min(size.width / 115, 12.5));
-  const dynamicZoom = isMobile
-    ? Math.max(4.5, Math.min(size.width / 82, size.height / 42))
-    : Math.max(minSafeZoom, Math.min(size.width / 100, 16));
+  const isCompact = size.width < 520;
+  const minSafeZoom = isCompact
+    ? Math.max(4.4, Math.min(size.width / 84, 5.4))
+    : Math.max(8.5, Math.min(size.width / 115, 12.5));
+  const dynamicZoom = isCompact
+    ? Math.max(4.6, Math.min(size.width / 80, 5.6))
+    : Math.max(minSafeZoom, Math.min(size.width / 110, 14.0));
 
   useEffect(() => {
     if (camera instanceof THREE.OrthographicCamera) {
@@ -209,7 +238,7 @@ const BoundedCameraControls: React.FC = () => {
 
   return (
     <OrbitControls
-      target={[0, 3.0, 2]}
+      target={[0, 3.0, -2]}
       enableDamping
       dampingFactor={0.08}
       maxPolarAngle={Math.PI / 2.25}
@@ -231,7 +260,7 @@ const BoundedCameraControls: React.FC = () => {
   );
 };
 
-type OverlayLabelKey = "t1" | "t2" | "t3" | "metro" | "pf12" | "pf3";
+type OverlayLabelKey = "t1" | "t2" | "t3";
 type LabelRefMap = React.MutableRefObject<Record<OverlayLabelKey, HTMLDivElement | null>>;
 
 class SceneErrorBoundary extends React.Component<
@@ -256,6 +285,8 @@ interface SceneProps {
   train2: string;
   fallbackTrain: string;
   station: string;
+  fogVelocityKmh?: number | null;
+  reducedMotion?: boolean;
   onTelemetryChange: (t: StoryTelemetry) => void;
   labelRefs: LabelRefMap;
 }
@@ -268,6 +299,8 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
   train2,
   fallbackTrain,
   station,
+  fogVelocityKmh,
+  reducedMotion,
   onTelemetryChange,
   labelRefs,
 }) => {
@@ -289,7 +322,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
   const lastPhaseRef = useRef("");
 
   const [telemetry, setTelemetry] = useState<StoryTelemetry>({
-    caption: `Train ${train1} approaching ${station} hub...`,
+    caption: `${resolveTrainName(train1)} approaching ${resolveStationDisplayName(station)}...`,
     stepTag: "1/3 • ARRIVAL",
     signal1: "amber",
     signal2: "amber",
@@ -302,19 +335,32 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
 
   const passengersRef = useRef<THREE.InstancedMesh>(null);
   const headsRef = useRef<THREE.InstancedMesh>(null);
+  const luggageRef = useRef<THREE.InstancedMesh>(null);
 
   const bodyGeo = useMemo(
     () => new THREE.CapsuleGeometry(0.24, 0.85, 6, 10),
     []
   );
   const headGeo = useMemo(() => new THREE.SphereGeometry(0.19, 10, 10), []);
+  const luggageGeo = useMemo(() => new THREE.BoxGeometry(0.32, 0.46, 0.2), []);
 
   useEffect(() => {
+    if (passengersRef.current) {
+      const shirtPalette = ["#334155", "#0E7490", "#E2E8F0", "#D97706", "#881337"];
+      const c = new THREE.Color();
+      for (let i = 0; i < PASSENGER_COUNT; i++) {
+        passengersRef.current.setColorAt(i, c.set(shirtPalette[i % shirtPalette.length]));
+      }
+      if (passengersRef.current.instanceColor) {
+        passengersRef.current.instanceColor.needsUpdate = true;
+      }
+    }
     return () => {
       bodyGeo.dispose();
       headGeo.dispose();
+      luggageGeo.dispose();
     };
-  }, [bodyGeo, headGeo]);
+  }, [bodyGeo, headGeo, luggageGeo]);
 
   // Normal Transfer: Track 1 (PF 1/2 Z=-3.5) -> Concourse Stair (X=-17..-7.5, Y=6.7) -> Bridge (Z=-0.5..+15.6) -> PF 3 Stair (X=13.5..23, Y=0.84) -> Track 3 (Z=+5.2)
   const normalCurve = useMemo(
@@ -378,8 +424,8 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
       clockRef.current += dt;
     }
 
-    const OFFSCREEN_START = -165;
-    const OFFSCREEN_END = 265;
+    const OFFSCREEN_START = -310;
+    const OFFSCREEN_END = 320;
     const duration = mode === "normal" ? 28 : 32;
     const t = clockRef.current % duration;
 
@@ -419,7 +465,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         t2X = 28;
         phaseKey = "n1";
         nextTelemetry = {
-          caption: `Ground Express ${train1} arriving from corridor onto PF 1 (${station})`,
+          caption: `${resolveTrainName(train1)} arriving onto Platform 1 at ${resolveStationDisplayName(station)}`,
           stepTag: "1/4 • ARRIVAL",
           signal1: "amber",
           signal2: "amber",
@@ -435,7 +481,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         passengerProgress = clamp01((t - 6.3) / 6.4);
         phaseKey = "n2";
         nextTelemetry = {
-          caption: `Passengers transferring via glass concourse bridge to Train ${train2}`,
+          caption: `Passengers transferring via concourse bridge to ${resolveTrainName(train2)}`,
           stepTag: "2/4 • TRANSFER",
           signal1: "red",
           signal2: "amber",
@@ -450,7 +496,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         t2X = 28;
         phaseKey = "n3";
         nextTelemetry = {
-          caption: `Boarding complete • Signal cleared Emerald for Train ${train2}`,
+          caption: `Boarding complete • Clear signal for ${resolveTrainName(train2)}`,
           stepTag: "3/4 • CLEARANCE",
           signal1: "red",
           signal2: "green",
@@ -466,7 +512,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         t2X = 28 + p * (OFFSCREEN_END - 28);
         phaseKey = "n4";
         nextTelemetry = {
-          caption: `Train ${train2} departing full-length down corridor`,
+          caption: `${resolveTrainName(train2)} departing platform`,
           stepTag: "4/4 • T2 DEPARTED",
           signal1: "green",
           signal2: "green",
@@ -482,7 +528,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         t2X = OFFSCREEN_END;
         phaseKey = "n5";
         nextTelemetry = {
-          caption: `Train ${train1} clearing hub • Next cycle ready`,
+          caption: `${resolveTrainName(train1)} clearing station • Next cycle ready`,
           stepTag: "4/4 • CLEAR",
           signal1: "green",
           signal2: "red",
@@ -496,16 +542,16 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
     } else {
       // Mode B — Missed Train → Fallback (0s-32s Sequenced Loop: T3 on Track 3 is the Fallback Express)
       if (t < 9) {
-        // 0-9s: T1 arrives late (-165 -> +28); T2 departs completely off-screen (0.5-7.5s); T3 holds ready on PF 3
+        // 0-9s: T1 arrives late (-165 -> +28); T2 departs completely off-screen (0.5-7.5s); T3 enters smoothly from off-screen (-165 -> +18)
         const p1 = easeOutCubic(t / 7.5);
         t1X = OFFSCREEN_START + p1 * (28 - OFFSCREEN_START);
 
         const p2 = easeInQuad(clamp01((t - 0.5) / 7.0));
         t2X = 28 + p2 * (OFFSCREEN_END - 28);
-        t3X = 18;
+        t3X = OFFSCREEN_START + easeOutCubic(t / 8.5) * (18 - OFFSCREEN_START);
         phaseKey = "f1";
         nextTelemetry = {
-          caption: `Fog delay: Train ${train2} departed early • Standby Train ${fallbackTrain} holding on PF 3`,
+          caption: `Fog delay: ${resolveTrainName(train2)} departed early • ${resolveTrainName(fallbackTrain)} holding on Platform 3`,
           stepTag: "1/5 • MISSED",
           signal1: "amber",
           signal2: "red",
@@ -523,7 +569,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         passengerProgress = clamp01((t - 9.5) / 7.0) * 0.85;
         phaseKey = "f2";
         nextTelemetry = {
-          caption: `Amber reroute active • Passengers crossing concourse to Fallback Train ${fallbackTrain} (PF 3)`,
+          caption: `Backup route active • Passengers crossing concourse to ${resolveTrainName(fallbackTrain)} (Platform 3)`,
           stepTag: "2/5 • PF 3 REROUTE",
           signal1: "red",
           signal2: "red",
@@ -541,7 +587,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         passengerProgress = 0.85 + clamp01((t - 17) / 2.6) * 0.15;
         phaseKey = "f3";
         nextTelemetry = {
-          caption: `Passengers boarding Fallback Train ${fallbackTrain} on PF 3 • Signal clearing`,
+          caption: `Passengers boarding ${resolveTrainName(fallbackTrain)} on Platform 3 • Signal clearing`,
           stepTag: "3/5 • BOARDING",
           signal1: "red",
           signal2: "red",
@@ -559,7 +605,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         t3X = 18 + p3 * (OFFSCREEN_END - 18);
         phaseKey = "f4";
         nextTelemetry = {
-          caption: `Fallback Express ${fallbackTrain} departing PF 3 • Intercity Metro running on schedule`,
+          caption: `${resolveTrainName(fallbackTrain)} departing Platform 3 • Intercity Metro running on schedule`,
           stepTag: "4/5 • RECOVERED",
           signal1: "green",
           signal2: "red",
@@ -635,6 +681,18 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
             dummy.position.set(tmpPos.x + lateral, tmpPos.y + 1.36 + strideBob, tmpPos.z);
             dummy.updateMatrix();
             headsRef.current.setMatrixAt(i, dummy.matrix);
+
+            if (luggageRef.current) {
+              if (i % 3 === 0) {
+                dummy.position.set(tmpPos.x + lateral + 0.36, tmpPos.y + 0.26, tmpPos.z);
+                dummy.scale.set(1, 1, 1);
+              } else {
+                dummy.position.set(0, -10, 0);
+                dummy.scale.set(0, 0, 0);
+              }
+              dummy.updateMatrix();
+              luggageRef.current.setMatrixAt(i, dummy.matrix);
+            }
           }
         } else {
           // Continuous platform commuters walking along PF 1/2 and PF 3
@@ -655,10 +713,23 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
           dummy.position.set(wx, 0.84 + 1.36 + strideBob, laneZ);
           dummy.updateMatrix();
           headsRef.current.setMatrixAt(i, dummy.matrix);
+
+          if (luggageRef.current) {
+            if (idx % 4 === 0) {
+              dummy.position.set(wx + dir * 0.35, 0.84 + 0.26, laneZ);
+              dummy.scale.set(1, 1, 1);
+            } else {
+              dummy.position.set(0, -10, 0);
+              dummy.scale.set(0, 0, 0);
+            }
+            dummy.updateMatrix();
+            luggageRef.current.setMatrixAt(i, dummy.matrix);
+          }
         }
       }
       passengersRef.current.instanceMatrix.needsUpdate = true;
       headsRef.current.instanceMatrix.needsUpdate = true;
+      if (luggageRef.current) luggageRef.current.instanceMatrix.needsUpdate = true;
     }
 
     if (phaseKey !== lastPhaseRef.current) {
@@ -667,7 +738,16 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
       onTelemetryChange(nextTelemetry);
     }
 
-    // Project 3D anchor coordinates to 2D overlay badges without @react-three/drei <Html> portals
+    // Project 3D anchor coordinates to 3 clean staggered platform/train pills
+    const activeLane: OverlayLabelKey =
+      mode === "fallback"
+        ? phaseKey === "f1"
+          ? "t1"
+          : "t3"
+        : phaseKey === "n3" || phaseKey === "n4"
+          ? "t2"
+          : "t1";
+
     const projectToOverlay = (
       key: OverlayLabelKey,
       wx: number,
@@ -682,40 +762,38 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
       const py = (-v.y * 0.5 + 0.5) * size.height;
       const inBounds =
         visible &&
-        px > -60 &&
-        px < size.width + 60 &&
-        py > -30 &&
-        py < size.height + 30;
-      el.style.opacity = inBounds ? "1" : "0";
+        px > 24 &&
+        px < size.width - 24 &&
+        py > 16 &&
+        py < size.height - 16;
+      el.style.opacity = inBounds ? (key === activeLane ? "1" : "0.6") : "0";
       if (inBounds) {
         el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%)`;
       }
     };
 
-    const t1Pos = t1GroupRef.current?.position;
-    if (t1Pos) projectToOverlay("t1", t1Pos.x - 14, t1Pos.y + 5.8, t1Pos.z);
-
-    const t2Pos = t2GroupRef.current?.position;
-    if (t2Pos) projectToOverlay("t2", t2Pos.x - 4, t2Pos.y + 6.2, t2Pos.z);
-
-    const t3Pos = t3GroupRef.current?.position;
-    if (t3Pos) projectToOverlay("t3", t3Pos.x - 10, t3Pos.y + 5.8, t3Pos.z);
-
-    const uMetro = THREE.MathUtils.clamp(fbProgressRef.current, 0.001, 0.999);
-    const metroPt = metroViaductCurve.getPointAt(uMetro);
-    projectToOverlay("metro", metroPt.x + 2, metroPt.y + 6.4, metroPt.z);
-
-    projectToOverlay("pf12", -30, 5.6, -0.5);
-    projectToOverlay("pf3", -30, 5.6, 15.6);
+    // Stagger 3 platform/train pills at separated coordinates so they never pile up
+    projectToOverlay("t1", -34, 4.8, -11.0);
+    projectToOverlay("t2", 0, 6.4, -0.5);
+    projectToOverlay("t3", 32, 4.8, 14.5);
   });
+
+  const corridorTheme = useMemo(() => resolveCorridorTheme(station), [station]);
 
   return (
     <>
-      <color attach="background" args={["#EBF3F8"]} />
-      <fog attach="fog" args={["#EBF3F8", 85, 225]} />
+      <color attach="background" args={[corridorTheme.weatherAtmosphere.skyHorizon]} />
+      <fog
+        attach="fog"
+        args={[
+          corridorTheme.weatherAtmosphere.skyHorizon,
+          corridorTheme.weatherAtmosphere.fogNear,
+          corridorTheme.weatherAtmosphere.fogFar,
+        ]}
+      />
       <SkyGradientDome />
       <SunHaloSprite />
-      <MorningMistRibbons />
+      <MorningMistRibbons fogVelocityKmh={fogVelocityKmh} reducedMotion={reducedMotion} />
       <BoundedCameraControls />
 
       {/* Warm Morning Sun & Cool Sky Fill Lighting */}
@@ -757,7 +835,7 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         </Environment>
       </Suspense>
 
-      <CityEnvironment />
+      <CityEnvironment stationCode={station} />
 
       <StationInfrastructure
         signal1Aspect={telemetry.signal1}
@@ -814,16 +892,13 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         />
       </group>
 
-      {/* Instanced Passenger Agents */}
+      {/* Instanced Passenger Agents + Wheeled Trolley Bags */}
       <instancedMesh
         ref={passengersRef}
         args={[bodyGeo, undefined, PASSENGER_COUNT]}
         castShadow
       >
-        <meshStandardMaterial
-          color={telemetry.fallbackActive ? "#D97706" : "#1E6FA8"}
-          roughness={0.6}
-        />
+        <meshStandardMaterial roughness={0.62} />
       </instancedMesh>
       <instancedMesh
         ref={headsRef}
@@ -831,6 +906,13 @@ const JunctionSceneContent: React.FC<SceneProps> = ({
         castShadow
       >
         <meshStandardMaterial color="#F1C27D" roughness={0.65} />
+      </instancedMesh>
+      <instancedMesh
+        ref={luggageRef}
+        args={[luggageGeo, undefined, PASSENGER_COUNT]}
+        castShadow
+      >
+        <meshStandardMaterial color="#1E293B" roughness={0.5} metalness={0.25} />
       </instancedMesh>
     </>
   );
@@ -850,18 +932,30 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
     status === "CRITICAL" || status === "AT_RISK" ? "fallback" : "normal";
 
   const [mode, setMode] = useState<StoryMode>(defaultMode);
-  const [playing, setPlaying] = useState(true);
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const [playing, setPlaying] = useState(!prefersReducedMotion);
   const [replayNonce, setReplayNonce] = useState(0);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        setPlaying(false);
+      } else if (!prefersReducedMotion) {
+        setPlaying(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [prefersReducedMotion]);
   const labelRefs = useRef<Record<OverlayLabelKey, HTMLDivElement | null>>({
     t1: null,
     t2: null,
     t3: null,
-    metro: null,
-    pf12: null,
-    pf3: null,
   });
   const [hudTelemetry, setHudTelemetry] = useState<StoryTelemetry>({
-    caption: `Train ${train1} approaching ${station} hub...`,
+    caption: `${resolveTrainName(train1)} approaching ${resolveStationDisplayName(station)}...`,
     stepTag: "1/3 • ARRIVAL",
     signal1: "amber",
     signal2: "amber",
@@ -907,8 +1001,8 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
       {/* Mobile (< sm): Status Strip ABOVE 3D Canvas */}
       <div className="flex flex-wrap items-center gap-1.5 sm:hidden">{statusPills}</div>
 
-      {/* 3D Viewport Container */}
-      <div className="relative h-[180px] w-full max-w-full overflow-hidden rounded-xl border border-[#C8DCE5] bg-[#DCECF8] sm:h-[380px] sm:rounded-2xl lg:h-[620px]">
+      {/* 3D Viewport Container — Standing Rectangular Frame */}
+      <div className="relative h-[420px] w-full max-w-full overflow-hidden rounded-2xl border border-[#C8DCE5] bg-[#DCECF8] sm:h-[480px] lg:h-[520px]">
         {/* Desktop (>= sm): Overlaid Top-Left Status Pills */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-10 hidden flex-wrap items-center gap-1.5 sm:flex">
           {statusPills}
@@ -925,9 +1019,9 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
           <Canvas
             orthographic
             shadows={{ type: THREE.PCFShadowMap }}
-            dpr={[1, 1.5]}
+            dpr={[1, 2]}
             gl={{ antialias: true }}
-            camera={{ position: [58, 34, 58], zoom: 11, near: -150, far: 400 }}
+            camera={{ position: [44, 28, 60], zoom: 11, near: -150, far: 400 }}
           >
             <JunctionSceneContent
               mode={mode}
@@ -937,90 +1031,65 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
               train2={train2}
               fallbackTrain={resolvedFallback}
               station={station}
+              fogVelocityKmh={fogVelocityKmh}
+              reducedMotion={prefersReducedMotion}
               onTelemetryChange={setHudTelemetry}
               labelRefs={labelRefs}
             />
           </Canvas>
         </SceneErrorBoundary>
 
-        {/* Projected 2D Station & Train Badges (Mobile: active T1 only at 9px; Desktop: full labels) */}
+        {/* Projected 2D Platform/Train Pills (3 clean staggered lanes, active=100%, inactive=60%) */}
         <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
           <div
             ref={(el) => {
               labelRefs.current.t1 = el;
             }}
             style={{ opacity: 0 }}
-            className="absolute left-0 top-0 whitespace-nowrap rounded-full border border-[#1E6FA8]/40 bg-white/95 px-1.5 py-0.5 text-[9px] font-semibold tracking-tight text-[#1E6FA8] shadow-sm backdrop-blur-sm transition-opacity duration-150 sm:px-2.5 sm:text-[11px]"
+            className="absolute left-0 top-0 whitespace-nowrap rounded-full border border-[#1E6FA8]/40 bg-white/95 px-2 py-0.5 text-[10px] font-semibold tracking-tight text-[#1E6FA8] shadow-sm backdrop-blur-sm transition-opacity duration-200"
           >
-            T1 • {train1}
+            PF 1 · {train1}
           </div>
           <div
             ref={(el) => {
               labelRefs.current.t2 = el;
             }}
             style={{ opacity: 0 }}
-            className="absolute left-0 top-0 hidden whitespace-nowrap rounded-full border border-[#0E7490]/40 bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold tracking-tight text-[#0E7490] shadow-sm backdrop-blur-sm transition-opacity duration-150 sm:block"
+            className="absolute left-0 top-0 whitespace-nowrap rounded-full border border-[#0E7490]/40 bg-white/95 px-2 py-0.5 text-[10px] font-semibold tracking-tight text-[#0E7490] shadow-sm backdrop-blur-sm transition-opacity duration-200"
           >
-            T2 • {train2}
+            PF 2 · {train2}
           </div>
           <div
             ref={(el) => {
               labelRefs.current.t3 = el;
             }}
             style={{ opacity: 0 }}
-            className={`absolute left-0 top-0 hidden whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-tight shadow-sm backdrop-blur-sm transition-opacity duration-150 sm:block ${
+            className={`absolute left-0 top-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-tight shadow-sm backdrop-blur-sm transition-opacity duration-200 ${
               hudTelemetry.fallbackActive
                 ? "border border-[#F59E0B]/70 bg-[#FFFBEB]/95 text-[#B45309]"
                 : "border border-[#7F1D1D]/40 bg-white/95 text-[#7F1D1D]"
             }`}
           >
-            {hudTelemetry.fallbackActive ? `FB • ${resolvedFallback}` : `T3 • ${resolvedFallback}`}
-          </div>
-          <div
-            ref={(el) => {
-              labelRefs.current.metro = el;
-            }}
-            style={{ opacity: 0 }}
-            className="absolute left-0 top-0 hidden whitespace-nowrap rounded-full border border-[#0EA5B7]/40 bg-white/95 px-2.5 py-0.5 text-[11px] font-semibold tracking-tight text-[#0E7490] shadow-sm backdrop-blur-sm transition-opacity duration-150 sm:block"
-          >
-            METRO • INTERCITY • LINE 2
-          </div>
-          <div
-            ref={(el) => {
-              labelRefs.current.pf12 = el;
-            }}
-            style={{ opacity: 0 }}
-            className="absolute left-0 top-0 hidden whitespace-nowrap rounded-md border border-slate-200 bg-white/90 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#0F3D73] shadow-sm transition-opacity duration-150 sm:block"
-          >
-            PF 1 &amp; PF 2 · {station}
-          </div>
-          <div
-            ref={(el) => {
-              labelRefs.current.pf3 = el;
-            }}
-            style={{ opacity: 0 }}
-            className="absolute left-0 top-0 hidden whitespace-nowrap rounded-md border border-slate-200 bg-white/90 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#0F3D73] shadow-sm transition-opacity duration-150 sm:block"
-          >
-            PF 3 • CONCOURSE
+            PF 3 · {resolvedFallback}
           </div>
         </div>
 
         {/* Desktop (>= sm): Bottom Floating Glassmorphic HUD Bar */}
-        <div className="absolute inset-x-3 bottom-3 z-10 hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-white/75 bg-white/85 px-3 py-2 shadow-md backdrop-blur-md sm:flex">
-          <p className="min-w-[180px] flex-1 truncate text-xs font-medium text-[#102F46]">
+        <div className="absolute inset-x-3 bottom-3 z-20 hidden flex-col gap-2 rounded-xl border border-white/75 bg-white/90 px-3.5 py-2.5 shadow-md backdrop-blur-md sm:flex">
+          <p className="px-0.5 text-xs leading-snug font-medium text-[#102F46]">
             {hudTelemetry.caption}
           </p>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-nowrap items-center justify-between gap-2">
             <div
-              className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
+              className="inline-flex shrink-0 flex-nowrap rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
               role="group"
               aria-label="Junction transfer scenario"
             >
               <button
                 type="button"
                 onClick={() => setMode("normal")}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition ${
                   mode === "normal"
                     ? "bg-[#005B7F] text-white shadow-sm"
                     : "text-slate-600 hover:text-slate-900"
@@ -1031,7 +1100,7 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
               <button
                 type="button"
                 onClick={() => setMode("fallback")}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition ${
                   mode === "fallback"
                     ? "bg-[#F59E0B] text-slate-950 shadow-sm"
                     : "text-slate-600 hover:text-slate-900"
@@ -1041,26 +1110,28 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setPlaying((p) => !p)}
-              aria-label={playing ? "Pause animation" : "Play animation"}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            >
-              {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            </button>
+            <div className="flex shrink-0 flex-nowrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPlaying((p) => !p)}
+                aria-label={playing ? "Pause animation" : "Play animation"}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              >
+                {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setReplayNonce((n) => n + 1);
-                setPlaying(true);
-              }}
-              aria-label="Replay animation"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReplayNonce((n) => n + 1);
+                  setPlaying(true);
+                }}
+                aria-label="Replay animation"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1071,16 +1142,16 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
           {hudTelemetry.caption}
         </p>
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-nowrap items-center justify-between gap-2">
           <div
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-100/90 p-0.5"
+            className="inline-flex shrink-0 flex-nowrap rounded-lg border border-slate-200 bg-slate-100/90 p-0.5"
             role="group"
             aria-label="Junction transfer scenario mobile"
           >
             <button
               type="button"
               onClick={() => setMode("normal")}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                 mode === "normal"
                   ? "bg-[#005B7F] text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
@@ -1091,7 +1162,7 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
             <button
               type="button"
               onClick={() => setMode("fallback")}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                 mode === "fallback"
                   ? "bg-[#F59E0B] text-slate-950 shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
@@ -1101,7 +1172,7 @@ export const JunctionStationStory: React.FC<JunctionStationStoryProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 flex-nowrap items-center gap-2">
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}

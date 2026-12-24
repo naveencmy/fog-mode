@@ -460,8 +460,7 @@ def test_template_parses_and_has_required_header_and_no_local_endpoints() -> Non
     assert "UseLiveRailApi" not in parameters
     assert "RailApiUrl" not in parameters
     assert "RailApiKey" not in parameters
-    assert parameters["SecretName"]["Type"] == "String"
-    assert parameters["SecretName"]["Default"] == "fog-mode/prod/credentials"
+    assert "SecretName" not in parameters
 
 
 def test_dynamodb_tables_and_sns_topic_resources() -> None:
@@ -548,9 +547,9 @@ def test_risk_engine_function_properties_policies_and_environment() -> None:
         "Statement": [
             {
                 "Effect": "Allow",
-                "Action": ["secretsmanager:GetSecretValue"],
+                "Action": ["ssm:GetParametersByPath", "ssm:GetParameter"],
                 "Resource": {
-                    "Fn::Sub": "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:fog-mode/*"
+                    "Fn::Sub": "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/fog-mode/prod/*"
                 },
             }
         ]
@@ -564,16 +563,15 @@ def test_risk_engine_function_properties_policies_and_environment() -> None:
     assert "RAIL_API_URL" not in env_vars
     assert "USE_LIVE_RAIL_API" not in env_vars
     assert "ENABLE_LIVE_WEATHER" not in env_vars
+    assert "SECRET_NAME" not in env_vars
     assert set(env_vars.keys()) == {
         "TRIPS_TABLE",
         "STATIONS_TABLE",
         "SNS_TOPIC_ARN",
-        "SECRET_NAME",
     }
     assert env_vars["TRIPS_TABLE"] == {"Ref": "TripsTable"}
     assert env_vars["STATIONS_TABLE"] == {"Ref": "StationsTable"}
     assert env_vars["SNS_TOPIC_ARN"] == {"Ref": "FogAlertsTopic"}
-    assert env_vars["SECRET_NAME"] == {"Ref": "SecretName"}
 
     # Verify handler.get_config() consumes these exact env vars cleanly in ap-south-1
     resolved_cfg = handler.get_config(
@@ -582,7 +580,6 @@ def test_risk_engine_function_properties_policies_and_environment() -> None:
             "TRIPS_TABLE": "fog-mode-TripsTable-XYZ",
             "STATIONS_TABLE": "fog-mode-StationsTable-XYZ",
             "SNS_TOPIC_ARN": "arn:aws:sns:ap-south-1:123456789012:FogAlertsTopic",
-            "SECRET_NAME": "fog-mode/prod/credentials",
         }
     )
     assert resolved_cfg["endpoint_url"] is None
@@ -590,7 +587,7 @@ def test_risk_engine_function_properties_policies_and_environment() -> None:
     assert resolved_cfg["trips_table"] == "fog-mode-TripsTable-XYZ"
     assert resolved_cfg["stations_table"] == "fog-mode-StationsTable-XYZ"
     assert resolved_cfg["sns_topic_arn"] == "arn:aws:sns:ap-south-1:123456789012:FogAlertsTopic"
-    assert resolved_cfg["secret_name"] == "fog-mode/prod/credentials"
+    assert resolved_cfg["secret_name"] is None
 
 
 def test_risk_engine_function_events_match_handler_contract() -> None:

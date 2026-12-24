@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import copy
-import json
 import logging
 import os
 import time
@@ -13,27 +12,33 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 __all__ = [
+    "DEFAULT_SSM_PATH",
     "DEFAULT_TTL_SECONDS",
     "SecretsManagerError",
     "clear_cache",
     "create_secrets_client",
+    "create_ssm_client",
     "get_secrets",
+    "get_ssm_parameters",
     "resolve_secrets_endpoint",
 ]
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TTL_SECONDS = 600
+DEFAULT_SSM_PATH = "/fog-mode/prod/"
 _DEFAULT_LOCALSTACK_ENDPOINT = "http://localhost:4566"
 _DEFAULT_REGION = "ap-south-1"
 _TRUTHY_VALUES = ("1", "true", "yes", "on")
 
 
 class SecretsManagerError(RuntimeError):
-    """Raised when required application secrets cannot be loaded or validated."""
+    """Raised when required application configuration cannot be loaded or validated."""
 
 
-_CACHE: dict[tuple[str, str | None, str], tuple[dict[str, Any], float]] = {}
+# Module-level cache so warm Lambda invocations make zero extra SSM calls.
+_SSM_CONFIG_CACHE: dict[tuple[str, str | None, str], tuple[dict[str, Any], float]] = {}
+_CACHE = _SSM_CONFIG_CACHE
 
 
 def _clean_str(value: Any) -> str | None:
@@ -65,7 +70,7 @@ def _resolve_ttl_seconds(
 ) -> float:
     if ttl_seconds is not None:
         if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, (int, float)) or ttl_seconds <= 0:
-            logger.error("Invalid ttl_seconds=%r for Secrets Manager cache", ttl_seconds)
+            logger.error("Invalid ttl_seconds=%r for SSM parameter cache", ttl_seconds)
             raise SecretsManagerError("SECRETS_CACHE_TTL_SECONDS must be a positive number")
         return float(ttl_seconds)
 
@@ -103,7 +108,7 @@ def resolve_secrets_endpoint(env: Mapping[str, str] | None = None) -> str | None
     return None
 
 
-def create_secrets_client(
+def create_ssm_client(
     endpoint_url: str | None = None,
     region_name: str = _DEFAULT_REGION,
     env: Mapping[str, str] | None = None,
@@ -120,43 +125,132 @@ def create_secrets_client(
         client_kwargs["aws_secret_access_key"] = (
             _clean_str(source.get("AWS_SECRET_ACCESS_KEY")) or "test"
         )
-    return boto3.client("secretsmanager", **client_kwargs)
+    return boto3.client("ssm", **client_kwargs)
+
+
+def create_secrets_client(
+    endpoint_url: str | None = None,
+    region_name: str = _DEFAULT_REGION,
+    env: Mapping[str, str] | None = None,
+) -> Any:
+    """Backward-compatible alias returning the cached SSM Parameter Store client."""
+    return create_ssm_client(endpoint_url=endpoint_url, region_name=region_name, env=env)
 
 
 def clear_cache() -> None:
-    _CACHE.clear()
+    _SSM_CONFIG_CACHE.clear()
 
 
-def _extract_secret_text(response: Any, secret_name: str) -> str:
-    if not isinstance(response, dict):
-        logger.error("Secrets Manager returned non-dict response for secret '%s'", secret_name)
+def _resolve_ssm_path(path_arg: str | None, env: Mapping[str, str]) -> str:
+    env_path = _clean_str(env.get("SSM_PARAMETER_PATH"))
+    if path_arg is not None and path_arg.strip().startswith("/"):
+        raw = path_arg.strip()
+    elif env_path is not None:
+        raw = env_path
+    else:
+        raw = DEFAULT_SSM_PATH
+    if not raw.startswith("/"):
+        raw = f"/{raw}"
+    if not raw.endswith("/"):
+        raw = f"{raw}/"
+    return raw
+
+
+def get_ssm_parameters(
+    path: str | None = None,
+    *,
+    force_refresh: bool = False,
+    ttl_seconds: int | None = None,
+    env: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    source = os.environ if env is None else env
+    ssm_path = _resolve_ssm_path(path, source)
+    ttl = _resolve_ttl_seconds(ttl_seconds, source)
+    endpoint_url = resolve_secrets_endpoint(source)
+    region_name = _clean_str(source.get("AWS_REGION")) or _DEFAULT_REGION
+    cache_key = (ssm_path, endpoint_url, region_name)
+
+    now = time.monotonic()
+    if not force_refresh and cache_key in _SSM_CONFIG_CACHE:
+        cached_payload, expires_at = _SSM_CONFIG_CACHE[cache_key]
+        if now < expires_at:
+            return copy.deepcopy(cached_payload)
+
+    parsed: dict[str, Any] = {}
+    try:
+        client = create_ssm_client(endpoint_url, region_name, env=source)
+        next_token: str | None = None
+        while True:
+            kwargs: dict[str, Any] = {
+                "Path": ssm_path,
+                "Recursive": True,
+                "WithDecryption": True,
+            }
+            if next_token:
+                kwargs["NextToken"] = next_token
+            response = client.get_parameters_by_path(**kwargs)
+            if not isinstance(response, dict):
+                raise SecretsManagerError(
+                    f"SSM Parameter Store returned an invalid response for '{ssm_path}'"
+                )
+            for param in response.get("Parameters", []):
+                if not isinstance(param, dict):
+                    continue
+                name = _clean_str(param.get("Name"))
+                value = param.get("Value")
+                if name is None or value is None:
+                    continue
+                key = name.rstrip("/").split("/")[-1]
+                if key:
+                    parsed[key] = str(value)
+            next_token = response.get("NextToken")
+            if not next_token:
+                break
+    except ClientError as exc:
+        err = exc.response.get("Error", {}) if hasattr(exc, "response") else {}
+        code = err.get("Code", "ClientError")
+        logger.error(
+            "Failed to fetch SSM parameters under '%s' (%s)",
+            ssm_path,
+            code,
+        )
         raise SecretsManagerError(
-            f"Secrets Manager returned an invalid response for '{secret_name}'"
+            f"Failed to fetch SSM parameters under '{ssm_path}' ({code})"
+        ) from exc
+    except (BotoCoreError, OSError) as exc:
+        logger.error(
+            "SSM Parameter Store request failed for '%s': %s",
+            ssm_path,
+            type(exc).__name__,
+        )
+        raise SecretsManagerError(
+            f"SSM Parameter Store request failed for '{ssm_path}': {type(exc).__name__}"
+        ) from exc
+
+    if not parsed:
+        logger.error("No SSM parameters found under '%s'", ssm_path)
+        raise SecretsManagerError(f"No SSM parameters found under '{ssm_path}'")
+
+    # Safely normalize boolean strings so callers handle "true"/"false" cleanly.
+    for bool_key in ("USE_LIVE_RAIL_API", "ENABLE_LIVE_WEATHER"):
+        if bool_key in parsed:
+            parsed[bool_key] = "true" if str(parsed[bool_key]).strip().lower() == "true" else "false"
+
+    weather_endpoint = parsed.get("EXTERNAL_WEATHER_ENDPOINT")
+    if weather_endpoint is not None and (
+        not isinstance(weather_endpoint, str)
+        or (weather_endpoint.strip() != "" and not _is_valid_http_url(weather_endpoint))
+    ):
+        logger.error(
+            "SSM path '%s' has invalid EXTERNAL_WEATHER_ENDPOINT",
+            ssm_path,
+        )
+        raise SecretsManagerError(
+            f"SSM path '{ssm_path}' has invalid EXTERNAL_WEATHER_ENDPOINT"
         )
 
-    secret_string = response.get("SecretString")
-    if isinstance(secret_string, str):
-        if not secret_string.strip():
-            logger.error("Secret '%s' has an empty SecretString", secret_name)
-            raise SecretsManagerError(f"Secret '{secret_name}' has an empty SecretString")
-        return secret_string
-
-    secret_binary = response.get("SecretBinary")
-    if isinstance(secret_binary, (bytes, bytearray)):
-        try:
-            decoded = bytes(secret_binary).decode("utf-8")
-        except UnicodeDecodeError as exc:
-            logger.error("Secret '%s' SecretBinary is not valid UTF-8", secret_name)
-            raise SecretsManagerError(
-                f"Secret '{secret_name}' SecretBinary is not valid UTF-8"
-            ) from exc
-        if not decoded.strip():
-            logger.error("Secret '%s' has an empty SecretBinary", secret_name)
-            raise SecretsManagerError(f"Secret '{secret_name}' has an empty SecretBinary")
-        return decoded
-
-    logger.error("Secret '%s' is missing SecretString", secret_name)
-    raise SecretsManagerError(f"Secret '{secret_name}' is missing SecretString")
+    _SSM_CONFIG_CACHE[cache_key] = (copy.deepcopy(parsed), time.monotonic() + ttl)
+    return copy.deepcopy(parsed)
 
 
 def get_secrets(
@@ -166,78 +260,10 @@ def get_secrets(
     ttl_seconds: int | None = None,
     env: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    source = os.environ if env is None else env
-    resolved_secret_name = _clean_str(secret_name)
-    if resolved_secret_name is None:
-        resolved_secret_name = _clean_str(source.get("SECRET_NAME"))
-    if resolved_secret_name is None:
-        logger.error("SECRET_NAME is not configured; cannot load Secrets Manager credentials")
-        raise SecretsManagerError("SECRET_NAME is not configured")
-
-    ttl = _resolve_ttl_seconds(ttl_seconds, source)
-    endpoint_url = resolve_secrets_endpoint(source)
-    region_name = _clean_str(source.get("AWS_REGION")) or _DEFAULT_REGION
-    cache_key = (resolved_secret_name, endpoint_url, region_name)
-
-    now = time.monotonic()
-    if not force_refresh and cache_key in _CACHE:
-        cached_payload, expires_at = _CACHE[cache_key]
-        if now < expires_at:
-            return copy.deepcopy(cached_payload)
-
-    try:
-        client = create_secrets_client(endpoint_url, region_name, env=source)
-        response = client.get_secret_value(SecretId=resolved_secret_name)
-    except ClientError as exc:
-        err = exc.response.get("Error", {}) if hasattr(exc, "response") else {}
-        code = err.get("Code", "ClientError")
-        logger.error(
-            "Failed to fetch secret '%s' from Secrets Manager (%s)",
-            resolved_secret_name,
-            code,
-        )
-        raise SecretsManagerError(
-            f"Failed to fetch secret '{resolved_secret_name}' from Secrets Manager ({code})"
-        ) from exc
-    except (BotoCoreError, OSError) as exc:
-        logger.error(
-            "Secrets Manager request failed for secret '%s': %s",
-            resolved_secret_name,
-            type(exc).__name__,
-        )
-        raise SecretsManagerError(
-            f"Secrets Manager request failed for secret '{resolved_secret_name}': {type(exc).__name__}"
-        ) from exc
-
-    raw_text = _extract_secret_text(response, resolved_secret_name)
-
-    try:
-        parsed = json.loads(raw_text)
-    except json.JSONDecodeError as exc:
-        logger.error("Secret '%s' does not contain valid JSON", resolved_secret_name)
-        raise SecretsManagerError(
-            f"Secret '{resolved_secret_name}' does not contain valid JSON"
-        ) from exc
-
-    if not isinstance(parsed, dict) or not parsed:
-        logger.error("Secret '%s' must be a non-empty JSON object", resolved_secret_name)
-        raise SecretsManagerError(
-            f"Secret '{resolved_secret_name}' must be a non-empty JSON object"
-        )
-
-    weather_endpoint = parsed.get("EXTERNAL_WEATHER_ENDPOINT")
-    if weather_endpoint is not None and (
-        not isinstance(weather_endpoint, str)
-        or (weather_endpoint.strip() != "" and not _is_valid_http_url(weather_endpoint))
-    ):
-        logger.error(
-            "Secret '%s' has invalid EXTERNAL_WEATHER_ENDPOINT",
-            resolved_secret_name,
-        )
-        raise SecretsManagerError(
-            f"Secret '{resolved_secret_name}' has invalid EXTERNAL_WEATHER_ENDPOINT"
-        )
-
-    _CACHE[cache_key] = (copy.deepcopy(parsed), time.monotonic() + ttl)
-    return copy.deepcopy(parsed)
-
+    """Load cached runtime configuration from AWS SSM Parameter Store."""
+    return get_ssm_parameters(
+        path=secret_name,
+        force_refresh=force_refresh,
+        ttl_seconds=ttl_seconds,
+        env=env,
+    )

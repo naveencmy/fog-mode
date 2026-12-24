@@ -1,4 +1,3 @@
-import { ArrowRight, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
@@ -294,20 +293,6 @@ export default function MetroHero({
     };
   }, [scrubDistance, releaseOnEnd]);
 
-  const handleEnterClick = () => {
-    releaseFnRef.current?.();
-    if (onEnterDashboard) {
-      onEnterDashboard();
-    } else {
-      onSkipToContent?.();
-    }
-  };
-
-  const handleJourneyClick = () => {
-    releaseFnRef.current?.();
-    onConfigureJourney?.();
-  };
-
   return (
     <div
       ref={sectionRef}
@@ -357,47 +342,36 @@ export default function MetroHero({
         }}
       />
 
-      {/* Top HUD bar inside hero */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-5 pt-4">
-        <span className="rounded-full border border-[#1F5160] bg-[#0D3443]/85 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-[#E8F6F7] uppercase backdrop-blur-xs">
-          RAIL TRANSIT CINEMA · LIVE SCRUB
-        </span>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {released && contained ? (
+      {/* Above-the-fold Skip / Get Started controls (absolute so center title stays dead-center) */}
+      {(onEnterDashboard || onSkipToContent || onConfigureJourney) && (
+        <div className="absolute top-4 right-4 z-20 flex items-center gap-2 sm:top-5 sm:right-6">
+          {(onEnterDashboard || onSkipToContent) && (
             <button
               type="button"
-              onClick={() => resetFnRef.current?.()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#1F5160] bg-[#0D3443]/90 px-3.5 py-1.5 text-xs font-medium text-[#E8F6F7] transition-colors hover:bg-[#123D4A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7DDDD6]"
+              onClick={() => {
+                releaseFnRef.current?.();
+                if (onEnterDashboard) onEnterDashboard();
+                else onSkipToContent?.();
+              }}
+              className="inline-flex min-h-[38px] cursor-pointer items-center rounded-full border border-[#1F5160] bg-[#0D3443]/90 px-4 text-xs font-semibold text-[#E8F6F7] backdrop-blur-xs transition-colors hover:bg-[#123D4A]"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-[#7DDDD6]" aria-hidden="true" />
-              <span>Re-lock Scrub</span>
+              Skip
             </button>
-          ) : null}
-
-          {onEnterDashboard || onSkipToContent ? (
+          )}
+          {onConfigureJourney && (
             <button
               type="button"
-              onClick={handleEnterClick}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#1F5160] bg-[#0D3443]/90 px-4 py-1.5 text-xs font-semibold text-[#E8F6F7] transition-colors hover:bg-[#123D4A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7DDDD6]"
+              onClick={() => {
+                releaseFnRef.current?.();
+                onConfigureJourney();
+              }}
+              className="inline-flex min-h-[38px] cursor-pointer items-center rounded-full bg-[#00B4D8] px-4 text-xs font-bold text-[#092B39] transition-colors hover:bg-[#38CAE6]"
             >
-              <span>Enter Dashboard</span>
-              <ArrowRight className="h-3.5 w-3.5 text-[#7DDDD6]" aria-hidden="true" />
+              Get Started →
             </button>
-          ) : null}
-
-          {onConfigureJourney ? (
-            <button
-              type="button"
-              onClick={handleJourneyClick}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-transparent bg-[#7DDDD6] px-4 py-1.5 text-xs font-semibold text-[#092B39] transition-colors hover:bg-[#95E7E1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7DDDD6]"
-            >
-              <span>Configure Journey</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          ) : null}
+          )}
         </div>
-      </div>
+      )}
 
       {/* Main Title Overlay */}
       <div
@@ -420,14 +394,21 @@ export default function MetroHero({
             fontWeight: 800,
             fontSize: "clamp(32px, 6.5vw, 84px)",
             lineHeight: 1,
-            letterSpacing: "0.06em",
+            letterSpacing: "-0.02em",
             color: COL_TEXT,
             textShadow: "0 6px 32px rgba(0,0,0,0.65)",
             display: "inline-block",
             willChange: "transform, filter, opacity",
           }}
         >
-          {title}
+          {title === "FogLine" ? (
+            <>
+              <span className="text-[#F4FAFC]">Fog</span>
+              <span className="text-[#00B4D8]">Line</span>
+            </>
+          ) : (
+            title
+          )}
         </span>
       </div>
 
@@ -479,12 +460,16 @@ export default function MetroHero({
           fontFamily: "var(--kr-font-mono)",
           fontSize: "clamp(10px, 1.3vw, 12px)",
           fontWeight: 600,
-          letterSpacing: "0.28em",
+          letterSpacing: "clamp(0.14em, 0.5vw, 0.28em)",
+          whiteSpace: "nowrap",
+          width: "max-content",
+          maxWidth: "calc(100vw - 24px)",
+          textAlign: "center",
           transition: "opacity 0.4s ease",
           pointerEvents: "none",
         }}
       >
-        <span>{scrollHint}</span>
+        <span className="whitespace-nowrap">{scrollHint}</span>
         <svg width="14" height="18" viewBox="0 0 14 18" className="motion-safe:animate-bounce">
           <path
             d="M7 1 L7 17 M2 12 L7 17 L12 12"

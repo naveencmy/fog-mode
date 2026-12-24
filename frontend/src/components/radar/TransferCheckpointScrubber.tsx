@@ -1,16 +1,15 @@
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   CheckCircle2,
-  CloudFog,
-  Footprints,
+  Clock,
   OctagonAlert,
-  TrainFront,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { OrderTracking, type OrderTrackingStep } from "@/components/ui/order-tracking";
+import { SystemMessage } from "@/components/ui/system-message";
 import { buildNlpConclusion } from "@/lib/railCopy";
-import { cn } from "@/lib/utils";
 import type { RiskStatus } from "@/types/api";
 
 export interface TransferCheckpointScrubberProps {
@@ -30,6 +29,8 @@ export interface TransferCheckpointScrubberProps {
   inFogCorridor: boolean;
   velocityKmh?: number | null;
   fallbackTrainName?: string | null;
+  updatedLabel?: string;
+  children?: ReactNode;
 }
 
 export function TransferCheckpointScrubber({
@@ -38,7 +39,6 @@ export function TransferCheckpointScrubber({
   train2Name,
   train2No,
   stationName,
-  stationCode,
   arrivalTime,
   departureTime,
   platform1,
@@ -49,6 +49,8 @@ export function TransferCheckpointScrubber({
   inFogCorridor,
   velocityKmh = null,
   fallbackTrainName = null,
+  updatedLabel,
+  children,
 }: TransferCheckpointScrubberProps) {
   // 0 = Live right now, 100 = Heavy fog / +1 hr projection
   const [fogScenarioPct, setFogScenarioPct] = useState(0);
@@ -103,122 +105,96 @@ export function TransferCheckpointScrubber({
           ? "In 1 hour if fog slows traffic"
           : "Severe winter fog scenario";
 
+  const orderSteps: OrderTrackingStep[] = useMemo(() => {
+    const steps: OrderTrackingStep[] = [
+      {
+        name: train1Name,
+        timestamp: `${train1No}${arrivalTime ? ` · Arrives ${arrivalTime}` : ""}${platform1 ? ` · ${platform1}` : ""}`,
+        isCompleted: true,
+      },
+      {
+        name: `${stationName} Transfer`,
+        timestamp: projected.nlp.walkCue,
+        isCompleted: projected.nlp.tone === "safe",
+        isCurrent: true,
+        tone: projected.nlp.tone,
+      },
+      {
+        name: train2Name,
+        timestamp: `${train2No}${departureTime ? ` · Departs ${departureTime}` : ""}${platform2 ? ` · ${platform2}` : ""}`,
+        isCompleted: projected.nlp.tone === "safe",
+      },
+    ];
+    if ((projected.nlp.tone === "at_risk" || projected.nlp.tone === "critical") && fallbackTrainName) {
+      steps.push({
+        name: `Backup: ${fallbackTrainName}`,
+        timestamp: `Ready at ${stationName}`,
+        isCompleted: false,
+      });
+    }
+    return steps;
+  }, [
+    train1Name,
+    train1No,
+    arrivalTime,
+    platform1,
+    stationName,
+    train2Name,
+    train2No,
+    departureTime,
+    platform2,
+    projected.nlp.walkCue,
+    projected.nlp.tone,
+    fallbackTrainName,
+  ]);
+
   return (
-    <Card className="w-full overflow-hidden border-[var(--border)] bg-[var(--surface)] shadow-[var(--kr-shadow-card)]">
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle className="text-base sm:text-lg">Transfer Checkpoint Scrubber</CardTitle>
-            <CardDescription>
-              Follow each step of your changeover — slide below to preview worsening fog
-            </CardDescription>
+    <section
+      aria-label="Unified transfer cockpit"
+      className="flex w-full flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white/80 shadow-xl backdrop-blur-md lg:h-full"
+    >
+      {/* Sticky Header: Active Journey Status & Live Timestamp */}
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 bg-white/90 px-4 py-3 backdrop-blur-md">
+        <div className="min-w-0">
+          <h2 className="truncate font-[family-name:var(--kr-font-display)] text-sm font-bold text-slate-900 sm:text-base">
+            Transfer Checkpoint Timeline
+          </h2>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+            <Clock className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
+            <span className="truncate">{updatedLabel ?? "Live telemetry synced"}</span>
           </div>
+        </div>
+        <motion.div
+          key={projected.nlp.badgeLabel}
+          initial={{ opacity: 0.7, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.18 }}
+          className="shrink-0"
+        >
           <Badge tone={projected.nlp.tone}>
             <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{projected.nlp.badgeLabel}</span>
           </Badge>
-        </div>
-      </CardHeader>
+        </motion.div>
+      </header>
 
-      <CardContent className="flex flex-col gap-5">
-        {/* Horizontal (desktop) / Vertical (mobile) 3-Checkpoint Journey */}
-        <div className="flex flex-col items-stretch gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--surface-mist)]/45 p-4 md:flex-row md:items-center md:gap-2">
-          {/* Checkpoint 1: Inbound Train */}
-          <div className="flex min-w-0 flex-1 items-start gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            <div
-              className={cn(
-                "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border",
-                projected.effectiveFog
-                  ? "border-[var(--accent)] bg-[var(--surface-mist)] text-[var(--action)] shadow-[0_0_12px_rgba(74,201,213,0.45)]"
-                  : "border-[var(--border)] bg-[var(--surface-mist)] text-[var(--action)]",
-              )}
-            >
-              {projected.effectiveFog ? (
-                <CloudFog className="h-4 w-4 motion-safe:animate-pulse" aria-hidden="true" />
-              ) : (
-                <TrainFront className="h-4 w-4" aria-hidden="true" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Arriving Train
-              </div>
-              <div className="mt-0.5 truncate text-sm font-bold text-[var(--text)]">
-                {train1Name}
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                <span className="font-mono text-[11px]">{train1No}</span>
-                {arrivalTime ? <span className="font-mono">· Arrives {arrivalTime}</span> : null}
-                {platform1 ? <span>· {platform1}</span> : null}
-              </div>
-            </div>
-          </div>
-
-          {/* Connector */}
-          <div className="mx-auto h-5 w-px bg-[var(--border)] md:h-px md:w-6 md:shrink-0" aria-hidden="true" />
-
-          {/* Checkpoint 2: Transfer Junction */}
-          <div className="flex min-w-0 flex-1 items-start gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            <div
-              className={cn(
-                "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border",
-                projected.nlp.tone === "critical"
-                  ? "border-[var(--kr-critical-border)] bg-[var(--kr-critical-bg)] text-[var(--kr-critical)]"
-                  : projected.nlp.tone === "at_risk"
-                    ? "border-[var(--kr-at-risk-border)] bg-[var(--kr-at-risk-bg)] text-[var(--kr-at-risk)]"
-                    : "border-[var(--kr-safe-border)] bg-[var(--kr-safe-bg)] text-[var(--kr-safe)]",
-              )}
-            >
-              <Footprints className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Transfer Junction
-              </div>
-              <div className="mt-0.5 truncate text-sm font-bold text-[var(--text)]">
-                {stationName}
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-mono text-[11px] text-[var(--text-muted)]">{stationCode}</span>
-                <span className="font-semibold text-[var(--action)]">· {projected.nlp.walkCue}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Connector */}
-          <div className="mx-auto h-5 w-px bg-[var(--border)] md:h-px md:w-6 md:shrink-0" aria-hidden="true" />
-
-          {/* Checkpoint 3: Connecting Train */}
-          <div className="flex min-w-0 flex-1 items-start gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-mist)] text-[var(--action)]">
-              <TrainFront className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Connecting Train
-              </div>
-              <div className="mt-0.5 truncate text-sm font-bold text-[var(--text)]">
-                {train2Name}
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                <span className="font-mono text-[11px]">{train2No}</span>
-                {departureTime ? <span className="font-mono">· Departs {departureTime}</span> : null}
-                {platform2 ? <span>· {platform2}</span> : null}
-              </div>
-            </div>
-          </div>
+      {/* Independent Internal Scroller on Desktop, natural flow inside mobile sheet */}
+      <div className="space-y-4 px-4 py-4 pr-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+        {/* Section 1: Panic-proof vertical OrderTracking timeline */}
+        <div className="rounded-2xl border border-slate-100 bg-[var(--surface-mist)]/35 p-3.5">
+          <OrderTracking steps={orderSteps} />
         </div>
 
-        {/* Interactive Fog Forecast Scrubber */}
-        <div className="flex flex-col gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
+        {/* Section 2: Predictive Fog Forecast Scrubber */}
+        <div className="flex flex-col gap-2.5 border-t border-slate-100 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="fog-scenario-scrubber"
-              className="text-xs font-semibold text-[var(--text)]"
+              className="text-xs font-semibold text-slate-800"
             >
               What happens if fog gets worse?
             </label>
-            <span className="rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--action)]">
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-[#005B7F]">
               {scenarioLabel}
             </span>
           </div>
@@ -230,25 +206,48 @@ export function TransferCheckpointScrubber({
             max={100}
             step={5}
             value={fogScenarioPct}
+            onPointerDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
             onChange={(e) => setFogScenarioPct(Number(e.target.value))}
-            className="h-2.5 w-full cursor-pointer accent-[var(--action)] [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:rounded-full [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6"
+            className="h-3 w-full touch-pan-y cursor-pointer accent-[#00B4D8] [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:rounded-full [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6"
           />
 
-          <div className="flex justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-            <span className="whitespace-nowrap">Now</span>
+          <div className="flex justify-between gap-2 text-[11px] text-slate-500">
+            <span className="whitespace-nowrap">Live conditions right now</span>
             <span className="whitespace-nowrap">+1 hr fog</span>
             <span className="whitespace-nowrap">Severe delay</span>
           </div>
 
-          <div className="mt-1 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
-            <p className="text-sm font-semibold text-[var(--text)]">{projected.nlp.headline}</p>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-              {projected.nlp.action}
-            </p>
-          </div>
+          <motion.div
+            key={`${projected.nlp.tone}-${projected.nlp.headline}`}
+            initial={{ opacity: 0.75 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18 }}
+          >
+            <SystemMessage
+              variant={
+                projected.nlp.tone === "critical"
+                  ? "error"
+                  : projected.nlp.tone === "at_risk"
+                    ? "warning"
+                    : "action"
+              }
+              fill={projected.nlp.tone !== "safe"}
+            >
+              <p className="text-sm font-semibold text-slate-900">{projected.nlp.headline}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                {projected.nlp.action}
+              </p>
+            </SystemMessage>
+          </motion.div>
         </div>
-      </CardContent>
-    </Card>
+
+        {/* Section 3: Consolidated Standby Recovery & Q&A */}
+        {children ? (
+          <div className="flex flex-col gap-4 border-t border-slate-100 pt-4">{children}</div>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

@@ -70,8 +70,22 @@ export function getKnownTrainDirectory(): Array<{ number: string; name: string }
   return Object.entries(KNOWN_TRAIN_NAMES).map(([number, name]) => ({ number, name }));
 }
 
+export function formatTrainLabel(
+  trainNo?: string | null,
+  explicitName?: string | null,
+): { name: string; number: string } {
+  const cleanNo = trainNo?.trim() ?? "";
+  return {
+    name: resolveTrainName(cleanNo, explicitName),
+    number: cleanNo,
+  };
+}
+
 export function resolveTrainName(trainNo?: string | null, explicitName?: string | null): string {
   const cleanNo = trainNo?.trim() ?? "";
+  if (cleanNo && KNOWN_TRAIN_NAMES[cleanNo]) {
+    return KNOWN_TRAIN_NAMES[cleanNo];
+  }
   let cleanExplicit = explicitName?.trim() ?? "";
   if (cleanExplicit) {
     // Strip any duplicate train number prefix/suffix (e.g. "12560 Shiv Ganga Exp" -> "Shiv Ganga Exp")
@@ -83,13 +97,18 @@ export function resolveTrainName(trainNo?: string | null, explicitName?: string 
         .trim();
     }
     if (cleanExplicit) {
-      return cleanExplicit
-        .replace(/\bSF\s+Exp\b/gi, "Superfast Express")
-        .replace(/\bExp\b/gi, "Express");
+      const expanded = cleanExplicit
+        .replace(/\bSF\s+EXPRES?\b/gi, "Superfast Express")
+        .replace(/\bEXPRES?\b/gi, "Express")
+        .replace(/\bEXP\b/gi, "Express");
+      return expanded
+        .split(/\s+/)
+        .map((w) => (w.length > 2 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w.toUpperCase()))
+        .join(" ");
     }
   }
   if (!cleanNo) return "Selected Train";
-  return KNOWN_TRAIN_NAMES[cleanNo] ?? "Connecting Express";
+  return "Connecting Express";
 }
 
 export function humanizeRiskExplanation(

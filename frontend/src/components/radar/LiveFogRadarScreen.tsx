@@ -33,6 +33,7 @@ import {
   type HyperLocalWeather,
   type RailSegment,
 } from "@/lib/liveTrainTracker";
+import { triggerHaptic } from "@/lib/nativeBridge";
 import { buildNlpConclusion, formatTrainLabel, resolveStationDisplayName, resolveTrainName } from "@/lib/railCopy";
 import { cn } from "@/lib/utils";
 import type { BackendStationSummary, BackendTripSummary } from "@/api/kernelraise";
@@ -510,8 +511,10 @@ export function LiveFogRadarScreen({
 
   const handleSheetDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (info.offset.y < -60 || info.velocity.y < -300) {
+      triggerHaptic("light");
       setSheetHeight((prev) => (prev === "peek" ? "half" : "full"));
     } else if (info.offset.y > 60 || info.velocity.y > 300) {
+      triggerHaptic("light");
       setSheetHeight((prev) => (prev === "full" ? "half" : "peek"));
     }
   };
@@ -845,7 +848,10 @@ export function LiveFogRadarScreen({
                   <button
                     key={snap.id}
                     type="button"
-                    onClick={() => setSheetHeight(snap.id)}
+                    onClick={() => {
+                      triggerHaptic("light");
+                      setSheetHeight(snap.id);
+                    }}
                     aria-pressed={sheetHeight === snap.id}
                     className={cn(
                       "min-h-[30px] cursor-pointer rounded-full px-2.5 text-[11px] font-semibold transition-colors",

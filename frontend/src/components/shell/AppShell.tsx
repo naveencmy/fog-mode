@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dock, DockIcon, DockItem, DockLabel } from "@/components/ui/dock";
 import { MeniscusTabBar } from "@/components/ui/meniscus-liquid-tab-bar";
 import { MonitoringBadge, StatusBadge } from "@/components/ui/status-badge";
+import { triggerHaptic } from "@/lib/nativeBridge";
 import type { RiskStatus, TripRecord } from "@/types/api";
 
 export type AppRoute = "overview" | "journey" | "radar" | "about";
@@ -59,9 +60,9 @@ export function AppShell({
         Skip to main content
       </a>
 
-      {/* Single-Row Top Navigation Bar (Full-Width, Zero Sidebar) */}
-      <header className="sticky top-0 z-30 h-16 overflow-visible border-b border-[var(--border)] bg-[var(--page)]/95 backdrop-blur-md md:h-[72px]">
-        <div className="flex h-full w-full items-center justify-between gap-3 pl-2 pr-3 md:pl-3 md:pr-6">
+      {/* Single-Row Top Navigation Bar (Full-Width, Zero Sidebar, Safe-Area Top) */}
+      <header className="sticky top-0 z-30 min-h-16 overflow-visible border-b border-[var(--border)] bg-[var(--page)]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md md:min-h-[72px]">
+        <div className="flex h-16 w-full items-center justify-between gap-3 pl-2 pr-3 md:h-[72px] md:pl-3 md:pr-6">
           {/* Left: Outer Brand Lockup + Active Corridor Chip */}
           <div className="flex min-w-0 items-center justify-start gap-4 overflow-visible whitespace-nowrap">
             <button
@@ -159,6 +160,7 @@ export function AppShell({
           theme="light"
           activeTab={activeRoute}
           onTabChange={(id) => {
+            triggerHaptic("light");
             if (id === "intro") {
               onReplayIntro?.();
               return;

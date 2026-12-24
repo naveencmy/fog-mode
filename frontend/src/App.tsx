@@ -149,7 +149,8 @@ function AppContent() {
           animate={{ opacity: 1 }}
           exit={reduceMotion ? undefined : { opacity: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.25 }}
-          className="flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#060C0D] text-[#E8F6F7]"
+          style={{ WebkitOverflowScrolling: "touch" }}
+          className="flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-y-auto overscroll-y-contain bg-[#060C0D] pb-[calc(env(safe-area-inset-bottom,0px)+24px)] text-[#E8F6F7]"
         >
           <MetroHero
             key={introRunId}

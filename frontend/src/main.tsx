@@ -2,7 +2,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppErrorBoundary } from "./components/shell/AppErrorBoundary";
+import { initNativeShell } from "./lib/nativeBridge";
 import "./index.css";
+
+void initNativeShell();
 
 if (typeof window !== "undefined") {
   window.addEventListener("error", (event) => {

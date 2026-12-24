@@ -53,7 +53,7 @@ export default function MetroHero({
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   const [ready, setReady] = useState(false);
-  const [released, setReleased] = useState(false);
+  const [, setReleased] = useState(false);
   const releaseFnRef = useRef<(() => void) | null>(null);
   const resetFnRef = useRef<(() => void) | null>(null);
   const onScrollCompleteRef = useRef(onScrollComplete);
@@ -70,6 +70,10 @@ export default function MetroHero({
       typeof window !== "undefined" &&
       Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
+    const effectiveScrubDistance =
+      typeof window !== "undefined" && window.innerWidth < 768
+        ? Math.min(scrubDistance, 600)
+        : scrubDistance;
     let duration = 0;
     let rafId = 0;
     let targetProgress = reduceMotion ? 0.92 : 0;
@@ -142,6 +146,11 @@ export default function MetroHero({
 
     function engageLock() {
       if (locked || manuallyReleased || typeof document === "undefined") return;
+      if (typeof window !== "undefined" && window.innerWidth < 768) {
+        // Never lock document.body on mobile touch viewports
+        setReleased(true);
+        return;
+      }
       locked = true;
       setReleased(false);
       lockedScrollY = window.scrollY;
@@ -188,6 +197,21 @@ export default function MetroHero({
     }
 
     function addDelta(deltaY: number): boolean {
+      const isMobileTouch = typeof window !== "undefined" && window.innerWidth < 768;
+      if (isMobileTouch) {
+        const next = clamp(targetProgress + deltaY / 280, 0, 1);
+        targetProgress = next;
+        if (targetProgress > 0.001) hasStartedScrolling = true;
+        if (releaseOnEnd && targetProgress >= 0.85 && deltaY > 0) {
+          releaseLock();
+          if (!completedRef.current) {
+            completedRef.current = true;
+            onScrollCompleteRef.current?.();
+          }
+        }
+        return false; // never preventDefault native touch scroll on mobile
+      }
+
       if (!locked) {
         // Re-lock when user returns to top and scrolls upward into the hero
         if (
@@ -213,7 +237,7 @@ export default function MetroHero({
         return false;
       }
 
-      const next = clamp(targetProgress + deltaY / scrubDistance, 0, 1);
+      const next = clamp(targetProgress + deltaY / effectiveScrubDistance, 0, 1);
       targetProgress = next;
       if (targetProgress > 0.001) hasStartedScrolling = true;
       return true;
@@ -297,15 +321,16 @@ export default function MetroHero({
     <div
       ref={sectionRef}
       className={cn(
-        "relative w-full overflow-hidden",
+        "relative w-full overflow-x-hidden overflow-y-auto overscroll-y-contain",
         contained
-          ? "h-[min(76vh,620px)] rounded-[14px] border border-[#1F5160] shadow-[0_24px_60px_-18px_rgba(0,0,0,0.88)]"
-          : "h-dvh",
+          ? "min-h-[min(76vh,620px)] rounded-[14px] border border-[#1F5160] shadow-[0_24px_60px_-18px_rgba(0,0,0,0.88)]"
+          : "min-h-[100dvh] pb-[calc(env(safe-area-inset-bottom,0px)+24px)]",
         className,
       )}
       style={{
         background: COL_BG,
-        touchAction: released ? "auto" : "none",
+        touchAction: "pan-y",
+        WebkitOverflowScrolling: "touch",
         ...style,
       }}
     >
@@ -325,7 +350,7 @@ export default function MetroHero({
           transformOrigin: "center center",
           willChange: "transform",
           transition: "opacity 0.6s ease",
-          touchAction: "none",
+          touchAction: "pan-y",
           pointerEvents: "none",
         }}
       />
@@ -444,19 +469,24 @@ export default function MetroHero({
         </div>
       ) : null}
 
-      {/* Scroll Hint */}
-      <div
-        ref={hintRef}
+      {/* Scroll Hint (clickable fallback on mobile) */}
+      <button
+        type="button"
+        ref={hintRef as unknown as React.RefObject<HTMLButtonElement>}
+        onClick={() => {
+          releaseFnRef.current?.();
+          onEnterDashboard?.();
+        }}
         style={{
           position: "absolute",
           left: "50%",
-          bottom: "clamp(18px, 5vh, 40px)",
+          bottom: "calc(env(safe-area-inset-bottom, 0px) + clamp(18px, 5vh, 40px))",
           transform: "translateX(-50%)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           gap: 8,
-          color: "rgba(232, 246, 247, 0.85)",
+          color: "rgba(232, 246, 247, 0.88)",
           fontFamily: "var(--kr-font-mono)",
           fontSize: "clamp(10px, 1.3vw, 12px)",
           fontWeight: 600,
@@ -466,7 +496,9 @@ export default function MetroHero({
           maxWidth: "calc(100vw - 24px)",
           textAlign: "center",
           transition: "opacity 0.4s ease",
-          pointerEvents: "none",
+          background: "transparent",
+          border: "none",
+          cursor: "pointer",
         }}
       >
         <span className="whitespace-nowrap">{scrollHint}</span>
@@ -480,7 +512,7 @@ export default function MetroHero({
             strokeLinejoin="round"
           />
         </svg>
-      </div>
+      </button>
 
       {/* Bottom Aqua Splash progress line */}
       <div

@@ -7,9 +7,11 @@ import { NotificationPopover, type NotificationItem } from "@/components/ui/noti
 import { useAppMode } from "@/context/AppModeContext";
 import {
   formatVisibilityLabel,
+  haversineKm,
   type HyperLocalWeather,
   type LiveTrainPosition,
 } from "@/lib/liveTrainTracker";
+import { triggerHaptic } from "@/lib/nativeBridge";
 import { resolveStationDisplayName } from "@/lib/railCopy";
 import { cn } from "@/lib/utils";
 import type { RiskStatus } from "@/types/api";
@@ -384,12 +386,12 @@ export function RealRailMap({
       marker.addTo(group);
     }
 
-    // 4. Interchange Hub pin (compact anchor dot offset so T1/T2 never obscure station label)
+    // 4. Interchange Hub pin (compact anchor dot with label neatly to the right, zIndex 500)
     const hubIcon = L.divIcon({
       className: "kr-hub-marker",
       html: `<div style="position:relative;display:flex;align-items:center;gap:5px;white-space:nowrap;">
         <span style="display:inline-flex;width:11px;height:11px;border-radius:9999px;background:#ffffff;border:2.5px solid #0f172a;box-shadow:0 2px 6px rgba(0,0,0,0.28);"></span>
-        <span style="padding:1px 6px;border-radius:9999px;font-family:var(--kr-font-mono,monospace);font-size:9px;font-weight:700;background:rgba(255,255,255,0.92);color:#334155;box-shadow:0 2px 6px rgba(0,0,0,0.2);transform:translate(8px, 10px);">${escapeHtml(activeStationCode)}</span>
+        <span style="padding:1px 6px;border-radius:9999px;font-family:var(--kr-font-mono,monospace);font-size:9px;font-weight:700;background:rgba(255,255,255,0.92);color:#334155;box-shadow:0 2px 6px rgba(0,0,0,0.2);transform:translate(10px, 0);">${escapeHtml(activeStationCode)}</span>
       </div>`,
       iconSize: [12, 12],
       iconAnchor: [6, 6],
@@ -427,20 +429,30 @@ export function RealRailMap({
       colorHex: string,
       bearing: number,
       badge: string,
-      labelPosition: "top" | "bottom" = "top",
-    ) =>
-      L.divIcon({
+      labelPosition: "top" | "bottom" | "top-left" | "bottom-right" = "top",
+      anchorShift: [number, number] = [0, 0],
+    ) => {
+      const badgePosStyle =
+        labelPosition === "top-left"
+          ? "top:-18px;right:12px;"
+          : labelPosition === "bottom-right"
+            ? "bottom:-18px;left:12px;"
+            : labelPosition === "bottom"
+              ? "bottom:-16px;left:50%;transform:translateX(-50%);"
+              : "top:-16px;left:50%;transform:translateX(-50%);";
+      return L.divIcon({
         className: "kr-train-marker",
         html: `<div style="position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:34px;">
           <span class="motion-safe:animate-ping" style="position:absolute;inset:0;border-radius:9999px;background:${colorHex};opacity:0.32;"></span>
           <span style="position:relative;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:9999px;background:${colorHex};border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.35);transform:rotate(${Math.round(bearing)}deg);">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 2L19 21L12 17L5 21L12 2Z"/></svg>
           </span>
-          <span style="position:absolute;${labelPosition === "top" ? "top:-16px" : "bottom:-16px"};left:50%;transform:translateX(-50%);padding:1px 5px;border-radius:9999px;background:#0f172a;color:#ffffff;font-size:9px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${escapeHtml(badge)}</span>
+          <span style="position:absolute;${badgePosStyle}padding:1px 5px;border-radius:9999px;background:#0f172a;color:#ffffff;font-size:9px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${escapeHtml(badge)}</span>
         </div>`,
         iconSize: [34, 34],
-        iconAnchor: [17, 17],
+        iconAnchor: [17 - anchorShift[0], 17 - anchorShift[1]],
       });
+    };
 
     const t1Pos: [number, number] = t1Live ? [t1Live.lat, t1Live.lng] : trainCoords;
     const t1Bearing = t1Live?.headingDeg ?? 45;
@@ -455,23 +467,33 @@ export function RealRailMap({
       : "";
     const t1Tooltip = `<strong>T1 · ${escapeHtml(train1No)} · ${escapeHtml(train1Name)}</strong>${t1Section}<br/>${Math.round(t1Live?.speedKmh ?? 64)} km/h · ${escapeHtml(t1DelayTxt)}${escapeHtml(t1VisTxt)}<br/><span style="color:#64748b">LIVE ${escapeHtml(t1Live?.lastUpdated ?? "")}</span>`;
 
-    const t1Z = followMode === "t1" ? 1000 : 800;
+    const t1Z = followMode === "t1" ? 1000 : 900;
     const t2Z = followMode === "t2" ? 1000 : 800;
 
     const startT1 = prevT1PosRef.current ?? t1Pos;
     const t2Target: [number, number] | null = t2Live ? [t2Live.lat, t2Live.lng] : null;
     const startT2 = t2Target ? (prevT2PosRef.current ?? t2Target) : null;
 
+    const overlapAtHub =
+      (t2Target !== null && haversineKm(t1Pos[0], t1Pos[1], t2Target[0], t2Target[1]) < 0.8) ||
+      haversineKm(t1Pos[0], t1Pos[1], hubCoords[0], hubCoords[1]) < 0.8;
+    const t1LabelPos = overlapAtHub ? "top-left" : "top";
+    const t1Shift: [number, number] = overlapAtHub ? [-10, -10] : [0, 0];
+    const t2LabelPos = overlapAtHub ? "bottom-right" : "bottom";
+    const t2Shift: [number, number] = overlapAtHub ? [10, 10] : [0, 0];
+
     if (!t1MarkerRef.current) {
       t1MarkerRef.current = L.marker(t1Pos, {
-        icon: buildTrainIcon(t1Color, t1Bearing, `T1 · ${train1No}`, "top"),
+        icon: buildTrainIcon(t1Color, t1Bearing, `T1 · ${train1No}`, t1LabelPos, t1Shift),
         zIndexOffset: t1Z,
       })
-        .bindTooltip(t1Tooltip, { direction: "top", offset: [0, -14] })
+        .bindTooltip(t1Tooltip, { direction: "top", offset: [-8, -16] })
         .addTo(map);
     } else {
       t1MarkerRef.current.setZIndexOffset(t1Z);
-      t1MarkerRef.current.setIcon(buildTrainIcon(t1Color, t1Bearing, `T1 · ${train1No}`, "top"));
+      t1MarkerRef.current.setIcon(
+        buildTrainIcon(t1Color, t1Bearing, `T1 · ${train1No}`, t1LabelPos, t1Shift),
+      );
       t1MarkerRef.current.setTooltipContent(t1Tooltip);
     }
 
@@ -488,15 +510,15 @@ export function RealRailMap({
 
       if (!t2MarkerRef.current) {
         t2MarkerRef.current = L.marker(t2Target, {
-          icon: buildTrainIcon("#0284C7", t2Live.headingDeg, `T2 · ${train2No}`, "bottom"),
+          icon: buildTrainIcon("#0284C7", t2Live.headingDeg, `T2 · ${train2No}`, t2LabelPos, t2Shift),
           zIndexOffset: t2Z,
         })
-          .bindTooltip(t2Tooltip, { direction: "bottom", offset: [0, 14] })
+          .bindTooltip(t2Tooltip, { direction: "bottom", offset: [8, 16] })
           .addTo(map);
       } else {
         t2MarkerRef.current.setZIndexOffset(t2Z);
         t2MarkerRef.current.setIcon(
-          buildTrainIcon("#0284C7", t2Live.headingDeg, `T2 · ${train2No}`, "bottom"),
+          buildTrainIcon("#0284C7", t2Live.headingDeg, `T2 · ${train2No}`, t2LabelPos, t2Shift),
         );
         t2MarkerRef.current.setTooltipContent(t2Tooltip);
       }
@@ -699,43 +721,99 @@ export function RealRailMap({
         className,
       )}
     >
-      {/* Top Map Overlay Controls (Row 1: Station + Style/Tracks) */}
-      <div className="pointer-events-none absolute top-3 right-3 left-3 z-[1000] flex flex-wrap items-center justify-between gap-2">
-        <div className="pointer-events-auto">
-          <NotificationPopover
-            stationName={stationDisplay}
-            status={status}
-            notifications={notifications}
-            onOpenTimeline={handleOpenTimeline}
-          />
+      {/* Top Map Overlay Controls (Single Safe-Area Flex Column so Row 2 never clips or overlaps Row 1) */}
+      <div
+        style={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
+        className="pointer-events-none absolute right-3 left-3 z-[1000] flex flex-col gap-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="pointer-events-auto">
+            <NotificationPopover
+              stationName={stationDisplay}
+              status={status}
+              notifications={notifications}
+              onOpenTimeline={handleOpenTimeline}
+            />
+          </div>
+
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                setMapStyle((prev) =>
+                  prev === "dark" ? "topo" : prev === "topo" ? "sat" : "dark",
+                )
+              }
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white/95 px-3 text-[11px] font-semibold text-slate-800 shadow-lg backdrop-blur-md transition-colors hover:bg-white"
+            >
+              <span>{mapStyle === "dark" ? "Dark" : mapStyle === "topo" ? "Topo" : "Satellite"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTracks((v) => !v)}
+              aria-pressed={showTracks}
+              className={cn(
+                "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold shadow-lg backdrop-blur-md transition-colors",
+                showTracks
+                  ? "bg-white/95 text-[#0E7490]"
+                  : "bg-slate-900/80 text-slate-200",
+              )}
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Tracks</span>
+            </button>
+          </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() =>
-              setMapStyle((prev) =>
-                prev === "dark" ? "topo" : prev === "topo" ? "sat" : "dark",
-              )
-            }
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white/95 px-3 text-[11px] font-semibold text-slate-800 shadow-lg backdrop-blur-md transition-colors hover:bg-white"
+        {/* Mobile Camera Focus Pill (stacked cleanly below Row 1) */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2 lg:hidden">
+          <div
+            role="group"
+            aria-label="Camera follow target mobile"
+            className="inline-flex items-center rounded-full border border-white/20 bg-slate-900/85 p-0.5 text-[11px] font-semibold text-slate-200 shadow-lg backdrop-blur-md"
           >
-            <span>{mapStyle === "dark" ? "Dark" : mapStyle === "topo" ? "Topo" : "Satellite"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowTracks((v) => !v)}
-            aria-pressed={showTracks}
-            className={cn(
-              "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold shadow-lg backdrop-blur-md transition-colors",
-              showTracks
-                ? "bg-white/95 text-[#0E7490]"
-                : "bg-slate-900/80 text-slate-200",
-            )}
-          >
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Tracks</span>
-          </button>
+            {(
+              [
+                { id: "fit", label: "Fit Both" },
+                { id: "t1", label: `Follow ${train1No}` },
+                { id: "t2", label: `Follow ${train2No}` },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  triggerHaptic("light");
+                  updateFollowMode(opt.id);
+                  const map = mapRef.current;
+                  if (!map) return;
+                  if (opt.id === "t1") {
+                    map.setView(t1Live ? [t1Live.lat, t1Live.lng] : trainCoords, Math.max(map.getZoom(), 9), { animate: true });
+                  } else if (opt.id === "t2" && t2Live) {
+                    map.setView([t2Live.lat, t2Live.lng], Math.max(map.getZoom(), 9), { animate: true });
+                  } else {
+                    const b = computeBounds();
+                    if (b) {
+                      map.fitBounds(b, {
+                        paddingTopLeft: [40, 120],
+                        paddingBottomRight: [40, 180],
+                        maxZoom: 11,
+                        animate: true,
+                      });
+                    }
+                  }
+                }}
+                className={cn(
+                  "cursor-pointer rounded-full px-2.5 py-1 whitespace-nowrap transition-colors",
+                  followMode === opt.id
+                    ? "bg-[#00B4D8] text-white"
+                    : "text-slate-300 hover:text-white",
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -747,8 +825,8 @@ export function RealRailMap({
         className="relative z-0 h-full w-full"
       />
 
-      {/* Row 2 (Mobile top-14, Desktop bottom-left): Countdown & Camera Focus Controls */}
-      <div className="pointer-events-auto absolute top-14 right-3 left-3 z-[1000] flex flex-wrap items-center gap-2 lg:top-auto lg:right-auto lg:bottom-4 lg:left-3">
+      {/* Desktop Bottom-Left Countdown & Camera Focus Controls */}
+      <div className="pointer-events-auto absolute bottom-4 left-3 z-[1000] hidden flex-wrap items-center gap-2 lg:flex">
         <div className="hidden items-center gap-1.5 rounded-full bg-slate-900/90 px-3 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-md lg:inline-flex">
           <span
             className="h-2 w-2 rounded-full"
@@ -774,6 +852,7 @@ export function RealRailMap({
               key={opt.id}
               type="button"
               onClick={() => {
+                triggerHaptic("light");
                 updateFollowMode(opt.id);
                 const map = mapRef.current;
                 if (!map) return;

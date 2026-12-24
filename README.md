@@ -1,13 +1,19 @@
-# FogLine
+<div align="center">
+
+<img src="frontend/public/brand/fogline-lockup.png" alt="FogLine" width="260" />
 
 **Predictive Multi-Leg Rail Transfer Intelligence & Winter Fog Advisory**
 
-[![Frontend Build](https://img.shields.io/badge/Frontend-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-00658C?style=flat-square)](#tech-stack)  
-[![Backend](https://img.shields.io/badge/Backend-AWS%20SAM%20%C2%B7%20Python%203.12-D97706?style=flat-square)](#tech-stack)  
-[![License: MIT](https://img.shields.io/badge/License-MIT-0E7490?style=flat-square)](LICENSE)  
-[![Advisory Only](https://img.shields.io/badge/Scope-Advisory%20Only-102F46?style=flat-square)](#advisory-only-disclaimer)
+<p>
+  <a href="#tech-stack"><img src="https://img.shields.io/badge/Frontend-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Vite-00658C?style=flat-square" alt="Frontend Build" /></a>
+  <a href="#tech-stack"><img src="https://img.shields.io/badge/Backend-AWS%20SAM%20%C2%B7%20Python%203.12-D97706?style=flat-square" alt="Backend" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0E7490?style=flat-square" alt="License: MIT" /></a>
+  <a href="#advisory-only-disclaimer"><img src="https://img.shields.io/badge/Scope-Advisory%20Only-102F46?style=flat-square" alt="Advisory Only" /></a>
+</p>
 
 *Every winter rail connection, predicted before fog hits.*
+
+</div>
 
 ---
 

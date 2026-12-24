@@ -14,7 +14,10 @@
 </div>
 
 ---
+## Live & Download
 
+- **Web App:** [fog-line.amplify.app](https://fog-line.amplify.app/)
+- **Android App (`.apk`):** [Download Latest Release](https://github.com/naveencmy/fog-mode/releases/latest)  
 ## System Architecture
 
 > Animated AWS Serverless & Live Telemetry Diagram ([interactive HTML version](docs/architecture.html))
